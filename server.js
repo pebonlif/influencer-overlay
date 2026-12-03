@@ -1,5 +1,8 @@
 // Webhook receiver + live push to open pages (Server-Sent Events).
 const http = require('http');
+// Never let one bad request or chat hiccup stop the whole app
+process.on('uncaughtException', (e) => console.error('uncaught', e));
+process.on('unhandledRejection', (e) => console.error('unhandled', e));
 const fs = require('fs');
 const path = require('path');
 
@@ -30,7 +33,7 @@ function trigger(cmd) {
 
 function broadcast(cmd) {
   const data = `event: command\ndata: ${JSON.stringify(cmd)}\n\n`;
-  for (const c of clients) c.write(data);
+  for (const c of clients) { try { c.write(data); } catch { clients.delete(c); } }
 }
 
 const server = http.createServer((req, res) => {
@@ -113,4 +116,5 @@ if (YT_VIDEO) {
   }).run();
 }
 
+server.on('error', (e) => { console.error('server error', e); process.exit(1); });
 server.listen(PORT, '0.0.0.0', () => console.log('listening on', PORT));
