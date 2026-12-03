@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Influencer</title>
+<script src="https://bash.tv/bash/v1.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    background: radial-gradient(circle at 50% 35%, #ffd6ec 0%, #c9b6ff 45%, #6a5acd 100%);
+    color: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  .stage { position: relative; width: min(80vw, 60vh); aspect-ratio: 1 / 1.2; }
+  .floor { position: absolute; left: 10%; right: 10%; bottom: 3%; height: 7%; border-radius: 50%;
+    background: rgba(40, 20, 90, .35); filter: blur(4px); transition: transform .3s; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #char, #char * { transform-box: fill-box; }
+  #body { transform-origin: 50% 100%; }
+  #head { transform-origin: 50% 90%; }
+  #armL { transform-origin: 90% 10%; }
+  #armR { transform-origin: 10% 10%; }
+  #legL, #legR { transform-origin: 50% 0%; }
+
+  /* idle */
+  .idle #body { animation: breathe 2.4s ease-in-out infinite; }
+  .idle #head { animation: tilt 4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scaleY(1.02) translateY(-1%); } }
+  @keyframes tilt { 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
+
+  /* dance */
+  .dance #body { animation: bounce .45s ease-in-out infinite; }
+  .dance #head { animation: bob .45s ease-in-out infinite; }
+  .dance #armL { animation: armUpL .9s ease-in-out infinite; }
+  .dance #armR { animation: armUpR .9s ease-in-out infinite .45s; }
+  .dance #legL { animation: kick .9s ease-in-out infinite; }
+  .dance #legR { animation: kick .9s ease-in-out infinite .45s; }
+  @keyframes bounce { 0%,100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-6%) rotate(5deg); } }
+  @keyframes bob { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+  @keyframes armUpL { 0%,100% { transform: rotate(0); } 50% { transform: rotate(140deg); } }
+  @keyframes armUpR { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-140deg); } }
+  @keyframes kick { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-25deg); } }
+
+  /* wave */
+  .wave #armR { animation: waveArm .5s ease-in-out infinite alternate; }
+  .wave #head { animation: tilt 1.5s ease-in-out infinite; }
+  @keyframes waveArm { from { transform: rotate(-150deg); } to { transform: rotate(-110deg); } }
+
+  /* jump */
+  .jump #body { animation: jumpUp .8s cubic-bezier(.3,0,.4,1) infinite; }
+  .jump #armL { animation: flapL .8s ease-in-out infinite; }
+  .jump #armR { animation: flapR .8s ease-in-out infinite; }
+  @keyframes jumpUp { 0%,100% { transform: translateY(0) scaleY(1); } 10% { transform: translateY(0) scaleY(.88); }
+    50% { transform: translateY(-28%) scaleY(1.05); } 90% { transform: translateY(0) scaleY(.92); } }
+  @keyframes flapL { 50% { transform: rotate(120deg); } }
+  @keyframes flapR { 50% { transform: rotate(-120deg); } }
+
+  /* spin */
+  .spin #body { animation: spin 1s cubic-bezier(.5,0,.5,1) infinite; transform-origin: 50% 60%; }
+  .spin #armL { transform: rotate(70deg); }
+  .spin #armR { transform: rotate(-70deg); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* cheer */
+  .cheer #armL { animation: cheerL .3s ease-in-out infinite alternate; }
+  .cheer #armR { animation: cheerR .3s ease-in-out infinite alternate; }
+  .cheer #body { animation: hop .3s ease-in-out infinite alternate; }
+  @keyframes cheerL { from { transform: rotate(150deg); } to { transform: rotate(170deg); } }
+  @keyframes cheerR { from { transform: rotate(-150deg); } to { transform: rotate(-170deg); } }
+  @keyframes hop { to { transform: translateY(-4%); } }
+
+  .mouth-open { display: none; }
+  .dance .mouth-open, .cheer .mouth-open, .jump .mouth-open { display: inline; }
+  .dance .mouth-smile, .cheer .mouth-smile, .jump .mouth-smile { display: none; }
+
+  .bubble { position: absolute; left: 50%; top: -2%; transform: translate(-50%, -10px) scale(.8); opacity: 0;
+    background: #fff; color: #3b2a7a; padding: 10px 16px; border-radius: 18px; font-weight: 700;
+    max-width: 90%; text-align: center; transition: .25s; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+  .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  .status { position: fixed; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px;
+    background: rgba(0,0,0,.25); padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f5a; }
+  .live .dot { background: #4f8; box-shadow: 0 0 8px #4f8; }
+
+  .feed { position: fixed; right: 12px; bottom: 12px; width: min(280px, calc(100vw - 24px));
+    display: flex; flex-direction: column-reverse; gap: 6px; font-size: 13px; pointer-events: none; }
+  .feed div { background: rgba(0,0,0,.3); padding: 6px 10px; border-radius: 10px; animation: pop .3s; }
+  @keyframes pop { from { transform: translateY(10px); opacity: 0; } }
+
+  /* Stream overlay: transparent background, for a browser source / Upstream browser element */
+  body.overlay { background: transparent; align-items: flex-end; justify-content: flex-start; padding: 2vh 3vw; }
+  body.overlay .status { display: none; }
+  body.overlay .stage { width: min(38vw, 60vh); }
+  body.overlay .feed { left: auto; right: 2vw; bottom: 2vh; font-size: 18px; }
+  .hint { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(0,0,0,.3);
+    padding: 6px 14px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+  body.overlay .hint { left: 3vw; transform: none; bottom: auto; top: 2vh; font-size: 18px; }
+  .confetti { position: fixed; top: -10px; width: 10px; height: 14px; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting…</span></div>
+
+  <div class="stage">
+    <div class="floor"></div>
+    <div class="bubble" id="bubble"></div>
+    <svg viewBox="0 0 200 240" id="svg">
+      <g id="char" class="idle">
+        <g id="body">
+          <g id="legL"><rect x="78" y="160" width="16" height="50" rx="8" fill="#2d2a5a"/><ellipse cx="84" cy="212" rx="13" ry="7" fill="#fff" stroke="#2d2a5a" stroke-width="2"/></g>
+          <g id="legR"><rect x="106" y="160" width="16" height="50" rx="8" fill="#2d2a5a"/><ellipse cx="116" cy="212" rx="13" ry="7" fill="#fff" stroke="#2d2a5a" stroke-width="2"/></g>
+          <g id="armL"><rect x="46" y="104" width="16" height="52" rx="8" fill="#ffcfa8"/><rect x="46" y="104" width="16" height="24" rx="8" fill="#ff4f9a"/></g>
+          <g id="armR"><rect x="138" y="104" width="16" height="52" rx="8" fill="#ffcfa8"/><rect x="138" y="104" width="16" height="24" rx="8" fill="#ff4f9a"/></g>
+          <rect x="60" y="100" width="80" height="70" rx="26" fill="#ff4f9a"/>
+          <path d="M88 112 l12 14 l12 -14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <g id="head">
+            <path d="M58 60 q0 -44 42 -44 q42 0 42 44 l0 28 l-84 0z" fill="#3a1f4d"/>
+            <circle cx="100" cy="62" r="34" fill="#ffd8b8"/>
+            <path d="M66 54 q10 -30 40 -26 q24 4 28 28 q-20 -14 -40 -10 q-16 2 -28 8z" fill="#3a1f4d"/>
+            <circle cx="88" cy="64" r="4" fill="#2a1a3a"/><circle cx="112" cy="64" r="4" fill="#2a1a3a"/>
+            <circle cx="80" cy="76" r="5" fill="#ff9bbd" opacity=".6"/><circle cx="120" cy="76" r="5" fill="#ff9bbd" opacity=".6"/>
+            <path class="mouth-smile" d="M92 78 q8 8 16 0" stroke="#7a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <ellipse class="mouth-open" cx="100" cy="81" rx="7" ry="6" fill="#7a2a4a"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="feed" id="feed"></div>
+  <div class="hint">Type in chat: !dance !wave !jump !spin !cheer</div>
+
+<script>
+  if (new URLSearchParams(location.search).has('overlay')) document.body.classList.add('overlay');
+  const charEl = document.getElementById('char');
+  const bubble = document.getElementById('bubble');
+  const feed = document.getElementById('feed');
+  const statusEl = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+  const DURATION = { dance: 5000, wave: 3000, jump: 3200, spin: 3000, cheer: 3000 };
+  let backTimer, bubbleTimer;
+
+  function play(action) {
+    // restart animation even if the same action repeats
+    charEl.setAttribute('class', '');
+    void charEl.getBoundingClientRect();
+    charEl.setAttribute('class', action);
+    clearTimeout(backTimer);
+    if (action !== 'idle') backTimer = setTimeout(() => charEl.setAttribute('class', 'idle'), DURATION[action] || 3000);
+    if (action === 'cheer' || action === 'dance') confetti();
+  }
+
+  function say(text) {
+    bubble.textContent = text;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3500);
+  }
+
+  function log(cmd) {
+    const d = document.createElement('div');
+    d.textContent = (cmd.from ? cmd.from + ': ' : '') + cmd.action;
+    feed.prepend(d);
+    while (feed.children.length > 4) feed.lastChild.remove();
+    setTimeout(() => d.remove(), 8000);
+  }
+
+  function confetti() {
+    const colors = ['#ff4f9a', '#ffd34f', '#4fd1ff', '#7dff8a', '#fff'];
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 1.8 + Math.random() * 1.5 + 's';
+      c.style.animationDelay = Math.random() * .4 + 's';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4000);
+    }
+  }
+
+  function connect() {
+    const es = new EventSource('events');
+    es.onopen = () => { statusEl.classList.add('live'); statusText.textContent = 'Live'; };
+    es.onerror = () => { statusEl.classList.remove('live'); statusText.textContent = 'Reconnecting…'; };
+    es.addEventListener('command', (e) => {
+      const cmd = JSON.parse(e.data);
+      play(cmd.action);
+      if (cmd.message) say(cmd.message);
+      log(cmd);
+    });
+  }
+  connect();
+
+  // Tap the character to try a random move
+  document.getElementById('svg').addEventListener('click', () => {
+    const moves = ['dance', 'wave', 'jump', 'spin', 'cheer'];
+    play(moves[Math.floor(Math.random() * moves.length)]);
+  });
+</script>
+</body>
+</html>

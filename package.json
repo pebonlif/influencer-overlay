@@ -1,0 +1,9 @@
+{
+  "name": "influencer-overlay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stream character that reacts to YouTube chat commands and webhooks",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}
