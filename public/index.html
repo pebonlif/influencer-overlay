@@ -43,20 +43,20 @@
   #pad.on .dot, #relay.connected .dot { background:#70f4ab; box-shadow:0 0 10px #70f4ab; }
   .topR { display:flex; gap:8px; align-items:center; pointer-events:auto; flex-wrap:wrap; justify-content:flex-end; }
   #gear { padding:7px 12px; border-radius:99px; font-size:12px; }
-  #panel { position:fixed; top:0; right:0; bottom:0; width:min(360px,100vw); background:#140f1ef2; border-left:1px solid #ffffff22; overflow-y:auto; padding:16px 16px 40px; transform:translateX(105%); transition:transform .25s; z-index:5; backdrop-filter:blur(14px); }
-  #panel.open { transform:none; }
-  #panel h2 { font-size:15px; margin:0 0 4px; } #panel h3 { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#f9b9da; margin:18px 0 8px; }
-  #panel .row { display:grid; grid-template-columns:1fr 54px; gap:4px 8px; align-items:center; font-size:12.5px; margin:7px 0; }
-  #panel .row input[type=range] { grid-column:1/3; width:100%; accent-color:#e978b4; }
-  #panel .row output { text-align:right; color:#c9bedb; font-variant-numeric:tabular-nums; }
-  #panel select { grid-column:1/3; background:#251d38; color:#fff; border:1px solid #ffffff30; border-radius:8px; padding:6px; font:inherit; }
-  #panel .bind { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; margin:5px 0; gap:8px; }
-  #panel .bind button { padding:5px 10px; font-size:12px; border-radius:9px; min-width:130px; }
-  #panel .bind button.wait { background:#8d3d6c; }
-  #panel .muted { color:#a99cbd; font-size:12px; line-height:1.45; margin:4px 0; }
-  #panel .close { position:absolute; top:12px; right:12px; padding:5px 10px; }
-  #panel .foot { display:flex; gap:8px; margin-top:18px; }
-  body.overlay #panel, body.overlay .topR { display:none; }
+  :is(#panel,#moves) { position:fixed; top:0; right:0; bottom:0; width:min(360px,100vw); background:#140f1ef2; border-left:1px solid #ffffff22; overflow-y:auto; padding:16px 16px 40px; transform:translateX(105%); transition:transform .25s; z-index:5; backdrop-filter:blur(14px); }
+  :is(#panel,#moves).open { transform:none; }
+  :is(#panel,#moves) h2 { font-size:15px; margin:0 0 4px; } :is(#panel,#moves) h3 { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#f9b9da; margin:18px 0 8px; }
+  :is(#panel,#moves) .row { display:grid; grid-template-columns:1fr 54px; gap:4px 8px; align-items:center; font-size:12.5px; margin:7px 0; }
+  :is(#panel,#moves) .row input[type=range] { grid-column:1/3; width:100%; accent-color:#e978b4; }
+  :is(#panel,#moves) .row output { text-align:right; color:#c9bedb; font-variant-numeric:tabular-nums; }
+  :is(#panel,#moves) select { grid-column:1/3; background:#251d38; color:#fff; border:1px solid #ffffff30; border-radius:8px; padding:6px; font:inherit; }
+  :is(#panel,#moves) .bind { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; margin:5px 0; gap:8px; }
+  :is(#panel,#moves) .bind button { padding:5px 10px; font-size:12px; border-radius:9px; min-width:130px; }
+  :is(#panel,#moves) .bind button.wait { background:#8d3d6c; }
+  :is(#panel,#moves) .muted { color:#a99cbd; font-size:12px; line-height:1.45; margin:4px 0; }
+  :is(#panel,#moves) .close { position:absolute; top:12px; right:12px; padding:5px 10px; }
+  :is(#panel,#moves) .foot { display:flex; gap:8px; margin-top:18px; }
+  body.overlay :is(#panel,#moves), body.overlay .topR { display:none; }
   @media(max-width:600px) {
     #hud { padding:12px; }
     .bottom { align-items:flex-end; }
@@ -65,28 +65,53 @@
     .now { padding:9px 12px; }
     #actionName { font-size:16px; }
   }
+  /* lighter effects for the overlay and lower quality modes: no backdrop blur, no big soft shadows */
+  body.overlay *, body.lowfx * { backdrop-filter:none !important; }
+  body.overlay .now, body.lowfx .now { box-shadow:none; background:#171323e6; }
+  body.overlay .eventItem, body.lowfx .eventItem { background:#171323ee; }
+  body.overlay #hint, body.overlay .brand { text-shadow:0 2px 0 #13091c; }
+  #moves .mv { border:1px solid #ffffff1c; border-radius:10px; padding:7px 9px; margin:6px 0; font-size:12.5px; }
+  #moves .mv .t { display:flex; justify-content:space-between; gap:6px; align-items:center; }
+  #moves .mv .t b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #moves .mv .t small, #moves .res small { color:#a99cbd; }
+  #moves .mv button, #moves .res button { padding:3px 8px; font-size:12px; border-radius:8px; }
+  #moves .mv .p { display:flex; flex-wrap:wrap; gap:6px 10px; margin-top:6px; color:#c9bedb; align-items:center; }
+  #moves .mv input[type=number] { width:52px; background:#251d38; color:#fff; border:1px solid #ffffff30; border-radius:6px; padding:3px 4px; font:inherit; }
+  #moves input[type=search] { width:100%; box-sizing:border-box; background:#251d38; color:#fff; border:1px solid #ffffff30; border-radius:9px; padding:8px 10px; font:inherit; }
+  #moves .res { display:grid; grid-template-columns:1fr auto auto; gap:6px; align-items:center; font-size:12.5px; padding:6px 0; border-bottom:1px solid #ffffff14; }
+  #moves .res select { grid-column:auto; padding:3px; font-size:12px; }
+  #moves .hdr { display:flex; justify-content:space-between; align-items:center; }
+  #moves .hdr button { padding:3px 9px; font-size:12px; border-radius:8px; }
+  #moves .err { color:#ff9a9a; }
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Interactive 3D character stage"></canvas>
 <div id="hud">
-  <div class="top"><div class="brand">A little world, live</div><div class="topR"><div class="live" id="pad"><span class="dot"></span><span id="padText">No controller — press any button on it</span></div><div class="live" id="relay"><span class="dot"></span><span id="relayText">Overlay link…</span></div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div><button id="gear">Controls</button></div></div>
+  <div class="top"><div class="brand">A little world, live</div><div class="topR"><div class="live" id="pad"><span class="dot"></span><span id="padText">No controller — press any button on it</span></div><div class="live" id="relay"><span class="dot"></span><span id="relayText">Overlay link…</span></div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div><button id="movesBtn">Moves</button><button id="gear">Controls</button></div></div>
   <div class="bottom"><div class="now"><small>World moment</small><div id="actionName">Taking it easy</div></div>
     <div class="buttons" aria-label="Try character actions"><button data-action="wave">Wave</button><button data-action="dance">Dance</button><button data-action="jump">Jump</button><button data-action="spin">Spin</button><button data-action="cheer">Cheer</button><button data-action="feed">Snack</button><button data-action="party">Party</button></div>
   </div>
 </div>
 <aside id="panel" aria-label="Controller settings"><button class="close" id="closePanel">Close</button><h2>Controller &amp; camera</h2><p class="muted" id="padInfo"></p><div id="settings"></div><h3>Buttons</h3><p class="muted">Click a button, then press the controller button you want.</p><div id="binds"></div><div class="foot"><button id="setHome">Set home to where Ibayo stands</button><button id="resetAll">Reset to defaults</button></div><p class="muted">Keyboard: WASD move, Shift run, arrows camera, Space jump, F hold for arm puppet, Q/E zoom, R camera to front, H set home.</p></aside>
+<aside id="moves" aria-label="Motion capture moves"><button class="close" id="closeMoves">Close</button><h2>Motion capture moves</h2>
+<p class="muted">When an action is triggered by chat, a button or the controller, Ibayo plays one of its moves at random. Actions with no moves use his built-in animation. Changes go to the overlay straight away.</p>
+<div id="moveLists"></div>
+<h3>Find more moves</h3><input id="moveSearch" type="search" placeholder="Search 2,435 moves: dance, wave, jump, boxing…" autocomplete="off"><div id="moveResults"></div>
+<div class="foot"><button id="resetMoves">Reset moves to defaults</button></div>
+<p class="muted" id="mocapCredit"></p></aside>
 <div id="hint"></div><div id="toast"></div><div id="eventLog" aria-live="polite"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import * as Ctl from './controller.js';
 import { buildRooftop } from './rooftop.js';
+import * as Mocap from './mocap.js';
 
 const canvas = document.querySelector('#scene');
 const overlay = new URLSearchParams(location.search).has('overlay');
 if (overlay) document.body.classList.add('overlay');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, powerPreference:'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:!overlay, alpha:true, powerPreference:'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -132,10 +157,14 @@ import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoad
     const SKIN=new THREE.Color(.55,1.55,.28), skinParts=/^Body_(Face|Lips|Torso|Ears|Legs|Arms|EyeSocket|Fingernails|Toenails)/;
     m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;for(const mt of [].concat(o.material))if(skinParts.test(mt.name))mt.color.copy(SKIN);}if(o.isBone)bones[o.name]=o;});
     for(const n in bones)bones[n].userData.rest=bones[n].quaternion.clone();
+    m.traverse(o=>{if(!o.isMesh)return;ibayoMeshes.push(o);o.userData.std=o.material;
+      const mk=s=>{const l=new THREE.MeshLambertMaterial({name:s.name,map:s.map,color:s.color,transparent:s.transparent,opacity:s.opacity,alphaTest:s.alphaTest,side:s.side,emissive:s.emissive,emissiveMap:s.emissiveMap});return l;};
+      o.userData.lam=Array.isArray(o.material)?o.material.map(mk):mk(o.material);});
+    mocap=new Mocap.MocapPlayer(bones,root);mocap.init();qApplied='';applyQuality();
     ready=true;document.body.classList.add('loaded');
   },undefined,e=>console.error('turtle load failed',e));
 });
-const TURTLE_SCALE=1.5, bones={}; let ready=false;
+const TURTLE_SCALE=1.5, bones={}, ibayoMeshes=[]; let ready=false, mocap=null, rigDt=.016;
 const mover=new THREE.Group();scene.add(mover);const root=new THREE.Group();mover.add(root);
 const P=()=>new THREE.Group();
 const torso=P(),head=P(),armL=P(),armR=P(),legL=P(),legR=P(),jaw=P();torso.position.y=1.35;
@@ -158,6 +187,7 @@ function applyRig(){
   rotW('rForearmBend',X,-ELBOW);rotW('lForearmBend',X,-ELBOW);
   rotW('rThighBend',X,-legL.rotation.x);rotW('lThighBend',X,-legR.rotation.x);
   rotW('rShin',X,Math.max(0,legL.rotation.x)*.8+.05);rotW('lShin',X,Math.max(0,legR.rotation.x)*.8+.05);
+  if(mocap&&mocap.active)mocap.apply(rigDt,Ctl.S.mocapBlend);
   const pw=Ctl.state.puppet;if(pw>.001){armIK('r',Ctl.state.armR,pw);armIK('l',Ctl.state.armL,pw);}
 }
 // Two-bone arm IK (shoulder + elbow) toward a hand target set by a stick; blended in by w.
@@ -200,23 +230,33 @@ function logEvent(text,from=''){
   while(eventLog.children.length>3)eventLog.lastChild.remove();
   setTimeout(()=>item.remove(),6000);
 }
-function doAction(next,from='',isChat=false){
+function tryMocap(a,seed){
+  if(!Ctl.S.mocapOn||!mocap||!mocap.ready)return null;const v=Mocap.pickVariation(a,seed,Ctl.S);if(!v)return null;
+  const clip=Mocap.getClip(v.id);if(!clip)return null;
+  return mocap.play(v,clip,{travel:Ctl.S.mocapTravel,onEnd:commitMove})*1000;}
+// When a move that travelled ends, he stays where it took him (and keeps the direction he ended facing).
+function commitMove(cm){if(!cm||(!cm.pos.lengthSq()&&!cm.yaw))return;
+  mover.position.add(cm.pos.clone().applyAxisAngle(Y,mover.rotation.y));mover.rotation.y+=cm.yaw;}
+function setAN(t){if(actionName.textContent!==t)actionName.textContent=t;}
+function doAction(next,from='',isChat=false,seed){
   if(next==='feed'){
     const now=performance.now();
     snack.visible=true;snackUntil=now+12000;
-    action='feed';actionStarted=now;actionUntil=now+7200;actionName.textContent='Going for a snack';
+    action='feed';actionStarted=now;actionUntil=now+7200;setAN('Going for a snack');
     logEvent('A snack appeared — he goes to investigate',from||'World event');
     if(from){toast.textContent=from+' changed the tank';toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
     return;
   }
   if(next==='party'){
-    partyUntil=performance.now()+6500;logEvent('The lights are changing!',from||'World event');
+    partyUntil=performance.now()+6500;tryMocap('party',seed);logEvent('The lights are changing!',from||'World event');
     if(from){toast.textContent=from+' started a party';toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
     return;
   }
   if(!actionMs.hasOwnProperty(next))return;
-  action=next;actionStarted=performance.now();actionUntil=action==='idle'?0:actionStarted+actionMs[action];
-  actionName.textContent=action==='idle'?'Taking it easy':label[action];
+  if(next==='idle')mocap?.stop();
+  const mm=next==='idle'?null:tryMocap(next,seed);
+  action=next;actionStarted=performance.now();actionUntil=action==='idle'?0:actionStarted+(mm??actionMs[action]);
+  setAN(action==='idle'?'Taking it easy':label[action]);
   if(from){toast.textContent=from+' · !'+action;toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
   if(isChat)logEvent(label[action],from);
   if(action!=='idle'){hint.textContent='!'+action.toUpperCase();hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.classList.remove('show'),850);}
@@ -233,14 +273,19 @@ canvas.addEventListener('wheel',e=>Ctl.mouseZoom(e.deltaY),{passive:true});
 
 function resetPose(){root.position.x=0;root.rotation.y=0;torso.position.y=1.35;torso.rotation.set(0,0,0);head.rotation.set(0,0,0);armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);jaw.rotation.set(0,0,0);}
 const clock=new THREE.Clock();let lastT=0;
-function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();const dt=t-lastT;lastT=t;const now=performance.now();if(action!=='idle'&&now>=actionUntil){action='idle';actionName.textContent='Taking it easy';}
+let lastFrameAt=0;
+function render(){requestAnimationFrame(render);
+  const capF=overlay?Ctl.S.fpsOverlay:Ctl.S.fpsControl,nowF=performance.now();
+  if(capF<120&&nowF-lastFrameAt<1000/capF-4)return;lastFrameAt=nowF;
+  const t=clock.getElapsedTime();const dt=t-lastT;lastT=t;const now=performance.now();if(action!=='idle'&&now>=actionUntil){action='idle';setAN('Taking it easy');}
   if(snack.visible&&now>=snackUntil)snack.visible=false;
   snack.position.y=.02+Math.sin(t*3)*.018;
   if(action==='idle'&&snack.visible&&snack.position.x>.5){head.rotation.y=.14;}
   resetPose();
   torso.position.y=1.35+Math.sin(t*2.4)*.025; head.rotation.z=Math.sin(t*1.1)*.035;
-  if(action==='dance'){const q=(now-actionStarted)/1000;torso.position.y+=.08+Math.abs(Math.sin(q*8))*.16;torso.rotation.z=Math.sin(q*4)*.24;armL.rotation.z=-.5-Math.sin(q*7)*.75;armR.rotation.z=.5+Math.sin(q*7+Math.PI)*.75;legL.rotation.x=Math.sin(q*7)*.38;legR.rotation.x=Math.sin(q*7+Math.PI)*.38;head.rotation.z=Math.sin(q*7)*.12;}
-  else if(action==='feed'){const q=Math.min(1,(now-actionStarted)/7200);root.position.x=.52*Math.sin(q*Math.PI);const walk=Math.sin(q*28);legL.rotation.x=walk*.35;legR.rotation.x=-walk*.35;armL.rotation.x=-walk*.15;armR.rotation.x=walk*.15;head.rotation.y=q>.46&&q<.72?.35:0;torso.rotation.z=q>.46&&q<.72?-.12:0;if(q>.46&&q<.72)actionName.textContent='Having a snack';}
+  if(mocap&&mocap.playing){}
+  else if(action==='dance'){const q=(now-actionStarted)/1000;torso.position.y+=.08+Math.abs(Math.sin(q*8))*.16;torso.rotation.z=Math.sin(q*4)*.24;armL.rotation.z=-.5-Math.sin(q*7)*.75;armR.rotation.z=.5+Math.sin(q*7+Math.PI)*.75;legL.rotation.x=Math.sin(q*7)*.38;legR.rotation.x=Math.sin(q*7+Math.PI)*.38;head.rotation.z=Math.sin(q*7)*.12;}
+  else if(action==='feed'){const q=Math.min(1,(now-actionStarted)/7200);root.position.x=.52*Math.sin(q*Math.PI);const walk=Math.sin(q*28);legL.rotation.x=walk*.35;legR.rotation.x=-walk*.35;armL.rotation.x=-walk*.15;armR.rotation.x=walk*.15;head.rotation.y=q>.46&&q<.72?.35:0;torso.rotation.z=q>.46&&q<.72?-.12:0;if(q>.46&&q<.72)setAN('Having a snack');}
   else if(action==='wave'){const q=(now-actionStarted)/1000;armR.rotation.z=2.5+Math.sin(q*11)*.28;armR.rotation.x=Math.sin(q*11)*.18;head.rotation.z=-.13;}
   else if(action==='jump'){const q=((now-actionStarted)/1000)%1.05;const lift=Math.max(0,Math.sin(q/1.05*Math.PI));torso.position.y+=lift*.82;armL.rotation.z=-2.35;armR.rotation.z=2.35;legL.rotation.x=-lift*.5;legR.rotation.x=-lift*.5;}
   else if(action==='spin'){const q=(now-actionStarted)/1000;root.rotation.y=q*Math.PI*2;armL.rotation.z=-.9;armR.rotation.z=.9;}
@@ -255,8 +300,10 @@ function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();c
     if(cycle>10&&cycle<13){legL.rotation.x=Math.sin((cycle-10)*Math.PI/3)*.10;}
     if(partying){const danceBeat=Math.sin(t*6);torso.position.y+=.065+Math.abs(danceBeat)*.11;armL.rotation.z=-.5-danceBeat*.48;armR.rotation.z=.5+danceBeat*.48;legL.rotation.x=danceBeat*.22;legR.rotation.x=-danceBeat*.22;}
   }
-  Ctl.update(dt,t,ctx);syncOut(now);if(roofOn)roof.update(t);
-  if(action==='idle'&&!partying)actionName.textContent=Ctl.state.puppet>.5?'Arm puppet':Ctl.state.air?'Jumping':Ctl.state.homing?'Heading back':Ctl.state.running?'Running':Ctl.state.moving?'Walking':'Taking it easy';
+  Ctl.update(dt,t,ctx);rigDt=Math.min(dt,.1);
+  if(isControl&&mocap&&mocap.playing&&Ctl.S.mocapInterrupt&&((Ctl.state.moving&&!Ctl.state.homing)||Ctl.state.air)){mocap.stop();action='idle';actionUntil=0;sendNet({t:'a',a:'idle'});}
+  syncOut(now);if(roofOn)roof.update(t);
+  if(action==='idle'&&!partying&&!(mocap&&mocap.playing))setAN(Ctl.state.puppet>.5?'Arm puppet':Ctl.state.air?'Jumping':Ctl.state.homing?'Heading back':Ctl.state.running?'Running':Ctl.state.moving?'Walking':'Taking it easy');
   jaw.rotation.x=.04+Math.max(0,Math.sin(t*.9))*.05+(action!=='idle'?.12+Math.abs(Math.sin(t*7))*.08:0);
   applyRig();
   ring.rotation.z=t*(partying?1.7:.18);halo.rotation.z=-t*(partying?.9:.1);
@@ -264,42 +311,63 @@ function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();c
   if(roofOn){fill.position.set(mover.position.x-3,2,mover.position.z+2);rim.position.set(mover.position.x+3,3,mover.position.z-2);if(!partying){fill.intensity=0;rim.intensity=14;rim.color.set('#7f8cff');}}
   if(partying){fill.color.setHSL((t*.14)%1,.8,.65);rim.color.setHSL((t*.14+.48)%1,.8,.65);}
   else {fill.color.set('#ff78b9');rim.color.set('#c37eff');}
-  specks.children.forEach((p,i)=>{p.position.y=.3+(i%4)*.38+Math.sin(t*1.4+p.userData.phase)*.09;p.rotation.y=t*.35;});
+  fill.visible=fill.intensity>0;rim.visible=!(roofOn&&curQ==='low');
+  blob.visible=roofOn&&curQ!=='high';if(blob.visible){blob.position.set(mover.position.x,.02,mover.position.z);const bs=1/(1+mover.position.y*.8);blob.scale.set(bs,bs,1);blob.material.opacity=.55*bs;}
+  if(specks.visible)specks.children.forEach((p,i)=>{p.position.y=.3+(i%4)*.38+Math.sin(t*1.4+p.userData.phase)*.09;p.rotation.y=t*.35;});
   renderer.render(scene,camera);
 }
 // ---------- rooftop scene (control page always; overlay only if chosen in Broadcast settings) ----------
-const roof=buildRooftop(scene);
+let roof=null;
 const stageBits=[floor,ring,halo,specks,...scene.children.filter(o=>o.geometry?.type==='TorusGeometry')];
 const camLight=new THREE.PointLight('#ffe8d2',9,22,1.4);camera.add(camLight);camLight.position.set(.4,.3,0);scene.add(camera);
 const hemiOld=scene.children.find(o=>o.isHemisphereLight&&o.parent===scene);
 let roofOn=null;
 function applyEnv(){const on=!overlay||Ctl.S.overlayBg==='rooftop';if(on===roofOn)return;roofOn=on;
-  roof.group.visible=on;camLight.visible=on;key.visible=!on;if(hemiOld)hemiOld.visible=!on;
+  if(on&&!roof){roof=buildRooftop(scene);qApplied='';}
+  if(roof)roof.group.visible=on;applyQuality();
+  camLight.visible=on;key.visible=!on;if(hemiOld)hemiOld.visible=!on;
   for(const o of stageBits)o.visible=!on&&!overlay;
   scene.fog=on?new THREE.FogExp2('#15111c',.0055):(overlay?null:new THREE.Fog('#211a31',9,22));
   scene.background=on?null:(overlay?null:new THREE.Color('#211a31'));renderer.setClearColor(0x000000,on||!overlay?1:0);
   ctx.env=on?roof.env:null;}
 mover.position.set(Ctl.S.homeX,0,Ctl.S.homeZ);
+// ---------- rendering quality ----------
+// High = the full real-time look. Medium = baked roof lighting, no shadow maps. Low = also simpler
+// materials on Ibayo, fewer lights, no steam/puddles: meant for cloud browsers without a GPU.
+let qApplied='',curQ='high';
+const blobTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,4,32,32,31);gr.addColorStop(0,'rgba(0,0,0,.85)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+const blob=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.renderOrder=1;scene.add(blob);
+function applyQuality(){
+  const qp=new URLSearchParams(location.search).get('quality');
+  const q=['low','medium','high'].includes(qp)?qp:overlay?Ctl.S.qualityOverlay:Ctl.S.qualityControl,sc=overlay?Ctl.S.scaleOverlay:Ctl.S.scaleControl,k=q+sc+!!roof+ibayoMeshes.length;
+  if(k===qApplied)return;qApplied=k;curQ=q;
+  renderer.setPixelRatio((q==='high'?Math.min(devicePixelRatio,2):1)*sc);renderer.setSize(innerWidth,innerHeight);
+  const sh=q==='high';
+  if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)for(const m of [].concat(o.material))m.needsUpdate=true;});}
+  key.castShadow=sh;roof?.setQuality(q);
+  for(const o of ibayoMeshes)o.material=q==='low'?o.userData.lam:o.userData.std;
+  document.body.classList.toggle('lowfx',q!=='high');}
 
 // ---------- controller glue + overlay relay ----------
 // The normal page is the control page (reads the controller, runs Ibayo, sends small updates).
 // ?overlay only listens and follows, so Upstream needs no controller access.
 const isControl=!overlay;
 const panel=document.querySelector('#panel');
-const ctx={env:null,onHomeSet:()=>{showToast('Home spot set');buildPanel();sendCfg();},mover,camera,proxies:{torso,armL,armR,legL,legR,head},doAction:a=>playAction(a),canAct:()=>true,remote:overlay,toggleSettings:()=>panel.classList.toggle('open')};
-function playAction(a){doAction(a);sendNet({t:'a',a});}
+const ctx={busy:()=>!!(mocap&&mocap.playing),env:null,onHomeSet:()=>{showToast('Home spot set');buildPanel();sendCfg();},mover,camera,proxies:{torso,armL,armR,legL,legR,head},doAction:a=>playAction(a),canAct:()=>true,remote:overlay,toggleSettings:()=>panel.classList.toggle('open')};
+function playAction(a){const seed=Date.now();doAction(a,'',false,seed);sendNet({t:'a',a,seed});}
 let ws=null,wsOpen=false,lastSent=0,lastSnap='';
 const relayEl=document.querySelector('#relay'),relayText=document.querySelector('#relayText');
 function connect(){
   const key=new URLSearchParams(location.search).get('key');
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/relay?role='+(isControl?'control':'overlay')+(key?'&key='+encodeURIComponent(key):''));
-  ws.onopen=()=>{wsOpen=true;if(isControl)sendCfg(true);};
+  ws.onopen=()=>{wsOpen=true;if(isControl){sendCfg(true);sendMoves();}};
   ws.onclose=()=>{wsOpen=false;relayEl.classList.remove('connected');relayText.textContent='Overlay link lost, retrying';setTimeout(connect,1500);};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.t==='peers'){relayEl.classList.toggle('connected',m.overlays>0);relayText.textContent=m.overlays?`Overlay linked (${m.overlays})`:'Overlay not open';}
     else if(m.t==='s')Ctl.applyRemote(m.p);
-    else if(m.t==='a')doAction(m.a);
-    else if(m.t==='cfg'){Ctl.applySettings(m.s);applyEnv();}};
+    else if(m.t==='a')doAction(m.a,'',false,m.seed);
+    else if(m.t==='mv'){Mocap.setMoves(m.m);Mocap.preloadAssigned();}
+    else if(m.t==='cfg'){Ctl.applySettings(m.s);if(overlay)Ctl.save();applyEnv();applyQuality();}};
 }
 function sendNet(m){if(isControl&&wsOpen&&ws.readyState===1)ws.send(JSON.stringify(m));}
 // ~30 updates a second while something changes, one per second when still
@@ -312,7 +380,7 @@ connect();
 // settings panel
 document.querySelector('#gear').onclick=()=>panel.classList.toggle('open');
 document.querySelector('#closePanel').onclick=()=>panel.classList.remove('open');
-function changed(){Ctl.save();sendCfg();applyEnv();}
+function changed(){Ctl.save();sendCfg();applyEnv();applyQuality();}
 function showToast(x){toast.textContent=x;toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
 function buildPanel(){const box=document.querySelector('#settings');box.innerHTML='';
   for(const g of Ctl.SCHEMA){const h=document.createElement('h3');h.textContent=g.group;box.append(h);
@@ -333,10 +401,49 @@ function buildBinds(){const box=document.querySelector('#binds');box.innerHTML='
       Ctl.captureNextButton(i=>{Ctl.setBind(a,i);buildBinds();});
       setTimeout(()=>{if(nb.isConnected&&nb.classList.contains('wait')){Ctl.captureNextButton(null);buildBinds();}},6000);};
     row.append(l,b);box.append(row);}}
-document.querySelector('#resetAll').onclick=()=>{Ctl.resetAll();buildPanel();sendCfg();applyEnv();};
+document.querySelector('#resetAll').onclick=()=>{Ctl.resetAll();buildPanel();sendCfg();applyEnv();applyQuality();};
 document.querySelector('#setHome').onclick=()=>{Ctl.setHomeHere(mover);ctx.onHomeSet();};
 applyEnv();
 buildPanel();
+// ---------- motion-capture moves panel (control page) ----------
+const movesEl=document.querySelector('#moves');
+function sendMoves(){sendNet({t:'mv',m:Mocap.MOVES});}
+function movesChanged(){Mocap.saveMoves();sendMoves();}
+function previewMove(v){if(!mocap)return;Mocap.loadClip(v.id).then(c=>{const d=mocap.play({...v,mirrored:false},c,{travel:false});
+  action='preview';actionStarted=performance.now();actionUntil=actionStarted+d*1000;setAN('Preview: '+(v.name||c.desc));}).catch(e=>showToast(e.message));}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e;}
+function buildMoveLists(){const box=document.querySelector('#moveLists');box.innerHTML='';
+  for(const a of Mocap.ACTIONS){const list=Mocap.MOVES[a]||(Mocap.MOVES[a]=[]);
+    const tryB=el('button',{textContent:'Try',title:'Play a random one here only (not on the overlay)',onclick:()=>{const m=tryMocap(a,Date.now());if(m){action='preview';actionStarted=performance.now();actionUntil=actionStarted+m;setAN('Preview: '+a);}else showToast('No moves loaded for this action yet');}});
+    box.append(el('div',{className:'hdr'},el('h3',{textContent:Mocap.ACTION_LABELS[a]}),list.length?tryB:''));
+    if(!list.length)box.append(el('p',{className:'muted',textContent:'No moves: uses his built-in animation. Search below to add some.'}));
+    list.forEach((m,i)=>{const clip=Mocap.getClip(m.id);
+      const num=(v,min,max,step,set)=>{const n=el('input',{type:'number',value:v,min,max,step});n.onchange=()=>{set(Math.min(max,Math.max(min,+n.value||0)));movesChanged();};return n;};
+      const len=clip?clip.seconds:60;
+      const mir=el('input',{type:'checkbox',checked:m.mirror!==false,onchange:e=>{m.mirror=e.target.checked;movesChanged();}});
+      box.append(el('div',{className:'mv'},
+        el('div',{className:'t'},el('b',{textContent:m.name,title:m.name}),el('small',{textContent:m.id+(clip?' · '+clip.seconds+'s':Mocap.clipError.get(m.id)?' · failed to load':' · loading…'),className:Mocap.clipError.get(m.id)?'err':''}),
+          el('span',{},el('button',{textContent:'▶',title:'Preview here',onclick:()=>previewMove(m)}),' ',el('button',{textContent:'✕',title:'Remove',onclick:()=>{list.splice(i,1);movesChanged();buildMoveLists();}}))),
+        el('div',{className:'p'},'From ',num(m.start,0,len,.1,v=>m.start=v),' to ',num(m.end,0,len,.1,v=>m.end=v),' s · speed ',num(m.speed,.3,2.5,.05,v=>m.speed=v),el('label',{},mir,' mirror'))));});}
+  document.querySelector('#mocapCredit').textContent=Mocap.CREDIT;}
+let moveIndex=null;
+async function searchMoves(){const q=document.querySelector('#moveSearch').value.trim().toLowerCase(),box=document.querySelector('#moveResults');
+  if(!moveIndex){box.textContent='Loading the library…';try{moveIndex=await (await fetch('./mocap/index')).json();}catch{box.textContent='Could not load the library';return;}}
+  box.innerHTML='';if(!q)return;const words=q.split(/\s+/);
+  const hits=moveIndex.moves.filter(([id,d,sn])=>{const t=(d+' '+(moveIndex.subjects[sn]||'')+' '+id).toLowerCase();return words.every(w=>t.includes(w));}).slice(0,40);
+  if(!hits.length){box.textContent='No moves found';return;}
+  for(const [id,d,sn] of hits){const sel=el('select',{},el('option',{value:'',textContent:'Add to…'}),...Mocap.ACTIONS.map(a=>el('option',{value:a,textContent:a})));
+    sel.onchange=()=>{const a=sel.value;if(!a)return;sel.disabled=true;
+      Mocap.loadClip(id).then(c=>{Mocap.MOVES[a].push({id,name:d||id,start:0,end:+Math.min(c.seconds,8).toFixed(1),speed:1,mirror:true});movesChanged();buildMoveLists();showToast('Added to '+a);})
+        .catch(e=>showToast(e.message)).finally(()=>{sel.disabled=false;sel.value='';});};
+    box.append(el('div',{className:'res'},el('div',{},d||'(no description)',el('br'),el('small',{textContent:(moveIndex.subjects[sn]||'')+' · '+id})),
+      el('button',{textContent:'▶',title:'Preview here',onclick:()=>previewMove({id,name:d,start:0,end:12,speed:1})}),sel));}}
+let searchTimer;document.querySelector('#moveSearch').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchMoves,250);};
+document.querySelector('#movesBtn').onclick=()=>{movesEl.classList.toggle('open');panel.classList.remove('open');buildMoveLists();};
+document.querySelector('#closeMoves').onclick=()=>movesEl.classList.remove('open');
+document.querySelector('#gear').addEventListener('click',()=>movesEl.classList.remove('open'));
+document.querySelector('#resetMoves').onclick=()=>{Mocap.resetMoves();movesChanged();Mocap.preloadAssigned().then(buildMoveLists);buildMoveLists();};
+Mocap.preloadAssigned().then(r=>{[...Mocap.assignedIds()].forEach((id,i)=>{});if(movesEl.classList.contains('open'))buildMoveLists();});
 const padEl=document.querySelector('#pad'),padText=document.querySelector('#padText'),padInfo=document.querySelector('#padInfo');
 Ctl.state.onChange=()=>{const c=Ctl.state.connected;padEl.classList.toggle('on',c);
   padText.textContent=c?Ctl.state.name+' connected':'No controller — press any button on it';
@@ -346,13 +453,13 @@ let padReady=false;Ctl.state.onChange();padReady=true;
 
 render();
 window.bash?.preview?.onCapture?.(({capture,signal})=>{if(signal.aborted)return;renderer.render(scene,camera);capture();});
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function resize(){renderer.setSize(innerWidth,innerHeight);qApplied='';applyQuality();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);
 
 // Existing YouTube/webhook server pushes commands to every open scene over SSE.
 const live=document.querySelector('#live'),liveText=document.querySelector('#liveText');
 const es=new EventSource('/events');es.onopen=()=>{live.classList.add('connected');liveText.textContent='Chat connected';};es.onerror=()=>{live.classList.remove('connected');liveText.textContent='Reconnecting…';};
-es.addEventListener('command',e=>{const c=JSON.parse(e.data);doAction(c.action,c.from||'',true);});
+es.addEventListener('command',e=>{const c=JSON.parse(e.data);doAction(c.action,c.from||'',true,c.at);});
 // Keep the free app awake while the overlay page stays open on stream.
 setInterval(()=>fetch('/status',{cache:'no-store'}).catch(()=>{}),5*60*1000);
 </script>

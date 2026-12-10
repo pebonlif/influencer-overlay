@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const controls = new Set(), overlays = new Set();
-let lastState = null, lastCfg = null;
+let lastState = null, lastCfg = null, lastMoves = null;
 
 function frame(str) {
   const p = Buffer.from(str); const n = p.length;
@@ -27,7 +27,7 @@ function attach(server) {
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
     socket.setNoDelay(true); socket.setKeepAlive(true, 20000);
     const set = role === 'control' ? controls : overlays; set.add(socket);
-    if (role === 'overlay') { if (lastCfg) socket.write(frame(lastCfg)); if (lastState) socket.write(frame(lastState)); }
+    if (role === 'overlay') { if (lastCfg) socket.write(frame(lastCfg)); if (lastMoves) socket.write(frame(lastMoves)); if (lastState) socket.write(frame(lastState)); }
     peers();
     let buf = Buffer.alloc(0);
     socket.on('data', chunk => {
@@ -45,7 +45,7 @@ function attach(server) {
         if (op === 9) { socket.write(Buffer.concat([Buffer.from([0x8a, payload.length]), payload])); continue; }
         if (op !== 1 || role !== 'control') continue;
         const str = payload.toString();
-        if (str.startsWith('{"t":"s"')) lastState = str; else if (str.startsWith('{"t":"cfg"')) lastCfg = str;
+        if (str.startsWith('{"t":"s"')) lastState = str; else if (str.startsWith('{"t":"cfg"')) lastCfg = str; else if (str.startsWith('{"t":"mv"')) lastMoves = str;
         sendTo(overlays, str);
       }
     });

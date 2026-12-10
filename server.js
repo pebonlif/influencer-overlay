@@ -88,6 +88,9 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Motion capture library (index + on-demand clips)
+  if (url.pathname.startsWith('/mocap/') && require('./mocap').handle(req, res, url, send)) return;
+
   // Performance test: test pages POST samples here, the monitor page reads them back
   if (url.pathname === '/perf/report' && req.method === 'POST') {
     let body = '';

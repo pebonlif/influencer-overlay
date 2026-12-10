@@ -53,8 +53,24 @@ export const SCHEMA = [
     ['handheld', 'Handheld motion', 0, 1, .01, .3],
     ['handheldSpeed', 'Handheld speed', .2, 3, .05, 1],
   ]},
+  { group: 'Motion capture moves', items: [
+    ['mocapOn', 'Use motion-capture moves', 'bool', true],
+    ['mocapBlend', 'Blend in/out (s)', .05, 1, .05, .3],
+    ['mocapSpeedVar', 'Random speed variation', 0, .3, .01, .08],
+    ['mocapMirror', 'Allow mirrored variations', 'bool', true],
+    ['mocapTravel', 'Let moves carry him around', 'bool', true],
+    ['mocapInterrupt', 'Stick interrupts a move', 'bool', true],
+  ]},
   { group: 'Broadcast', items: [
     ['overlayBg', 'Overlay background', ['clear', 'See-through (current stream)'], ['rooftop', 'Rooftop scene']],
+  ]},
+  { group: 'Rendering quality', items: [
+    ['qualityOverlay', 'Overlay quality', ['low', 'Low: cloud browser, no GPU'], ['medium', 'Medium: baked lighting'], ['high', 'High: full real-time lighting']],
+    ['scaleOverlay', 'Overlay resolution scale', .4, 1, .05, .75],
+    ['fpsOverlay', 'Overlay frame-rate limit', 10, 60, 5, 30],
+    ['qualityControl', 'This page quality', ['high', 'High: full real-time lighting'], ['medium', 'Medium: baked lighting'], ['low', 'Low: cloud browser, no GPU']],
+    ['scaleControl', 'This page resolution scale', .4, 1, .05, 1],
+    ['fpsControl', 'This page frame-rate limit', 20, 120, 5, 60],
   ]},
 ];
 const DEFAULT_BINDS = { jump: 0, cheer: 1, wave: 2, dance: 3, zoomOut: 4, zoomIn: 5, puppet: 7, run: 10, spin: 12, feed: 13, party: 14,
@@ -148,7 +164,7 @@ function collide(p, env) {
 
 // ctx: { mover, camera, proxies:{torso,armL,armR,legL,legR,head}, doAction, toggleSettings, remote, env }
 export function update(dt, t, ctx) {
-  dt = Math.min(dt, .05);
+  dt = Math.min(dt, .1);
   const { mover, camera } = ctx;
   let rx = 0, ry = 0;
   const k = 1 - Math.exp(-S.blend * dt);
@@ -200,7 +216,7 @@ export function update(dt, t, ctx) {
     want.multiplyScalar((running ? S.runSpeed : S.walkSpeed) * (S.runMode === 'stick' && !runHeld ? Math.min(1, mag / .95) : mag));
     // ---- walk home after inactivity, then face the camera
     state.homing = false;
-    if (S.returnDelay > 0 && now - lastInput > S.returnDelay * 1000 && !state.puppet) {
+    if (S.returnDelay > 0 && now - lastInput > S.returnDelay * 1000 && !state.puppet && !ctx.busy?.()) {
       const dx = S.homeX - mover.position.x, dz = S.homeZ - mover.position.z, d = Math.hypot(dx, dz);
       if (d > .25) { const sp = S.walkSpeed * .8 * Math.min(1, d / 1.2); want.set(dx / d * sp, 0, dz / d * sp); state.homing = true; }
       else if (vel.length() < .2) {

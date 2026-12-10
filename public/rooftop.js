@@ -33,8 +33,9 @@ export function buildRooftop(scene) {
   const floor = add(new THREE.PlaneGeometry(W + 1, D + 1), M({ map: tarMap, roughness: .95, color: '#9a95a0' }), 0, 0, 0, { cast: false });
   floor.rotation.x = -Math.PI / 2;
   const puddle = M({ color: '#0d0c14', roughness: .08, metalness: .6, transparent: true, opacity: .75 });
+  const puddles = [];
   for (const [x, z, sx, sz] of [[4.5, 3.5, 2.2, 1.1], [-3.5, 5.8, 1.3, .8], [6.5, -1.8, 1, .6]]) {
-    const p = add(new THREE.CircleGeometry(1, 24), puddle, x, .012, z, { cast: false }); p.rotation.x = -Math.PI / 2; p.scale.set(sx, sz, 1);
+    const p = add(new THREE.CircleGeometry(1, 24), puddle, x, .012, z, { cast: false }); p.rotation.x = -Math.PI / 2; p.scale.set(sx, sz, 1); puddles.push(p);
   }
 
   // --- parapet with cap stones (brick)
@@ -179,11 +180,69 @@ export function buildRooftop(scene) {
 
   scene.add(g);
   const env = { bounds: [ROOF.minX, ROOF.minZ, ROOF.maxX, ROOF.maxZ], boxes };
+  // ---------- baked lighting (Medium/Low quality) ----------
+  // Lighting for every static surface is worked out once and stored in vertex colours, so the
+  // roof draws with unlit materials: no per-pixel lights or shadow maps. Ibayo stays dynamically lit.
+  const statics = []; g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !puddles.includes(o)) statics.push(o); });
+  let bakedFloor = null, quality = 'high';
+  function bake() {
+    g.updateMatrixWorld(true);
+    const L = moonL.position.clone().sub(moonL.target.position).normalize();
+    const sky = new THREE.Color('#4a5a8a'), gnd = new THREE.Color('#3a2418'), moonC = new THREE.Color('#aebfff'), lampC = new THREE.Color('#ffb66b');
+    const lampP = doorLight.position, ray = new THREE.Raycaster(); ray.far = 60;
+    const occl = statics.filter(o => o !== floor);
+    const p = new THREE.Vector3(), n = new THREE.Vector3(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color(), _tc = new THREE.Color();
+    function light(p, n, metal, shadowed, ao) {
+      const hw = n.y * .5 + .5; c.copy(gnd).lerp(sky, hw).multiplyScalar(.9);
+      const ndl = Math.max(0, n.dot(L)); if (ndl > 0) c.add(_tc.copy(moonC).multiplyScalar(1.5 * ndl * (shadowed ? shadowed(p, n) : 1)));
+      v.subVectors(lampP, p); const d = v.length(); const nl = Math.max(0, n.dot(v) / d);
+      if (nl > 0 && d < 13) { const fall = 1 / Math.max(Math.pow(d, 1.6), .01) * Math.pow(Math.max(0, 1 - Math.pow(d / 13, 4)), 2); c.add(_tc.copy(lampC).multiplyScalar(14 * nl * fall)); }
+      c.addScalar(.3 * Math.max(0, n.z * .6 + .4));                       // stands in for the camera-mounted fill light
+      return c.multiplyScalar(1.45 * ao * (1 - metal * .75) / Math.PI);
+    }
+    const shadow = (p, n) => { ray.set(v.copy(p).addScaledVector(n, .03), L); return ray.intersectObjects(occl, false).length ? .12 : 1; };
+    for (const o of statics) {
+      let geo = o.geometry; if (geo.userData.baked) geo = o.geometry = geo.clone(); geo.userData.baked = true;
+      const pos = geo.attributes.position, nor = geo.attributes.normal, col = new Float32Array(pos.count * 3);
+      nm.getNormalMatrix(o.matrixWorld); const metal = o.material.metalness || 0;
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+        light(p, n, metal, null, .7 + .3 * Math.min(1, Math.max(0, p.y) / 1.5)).toArray(col, i * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = o.material; o.userData.sm = m;
+      o.userData.bm = new THREE.MeshBasicMaterial({ map: m.map, color: m.color, vertexColors: true, side: m.side, transparent: m.transparent, opacity: m.opacity });
+    }
+    // floor: a finer grid so it can hold soft baked shadows and contact darkening near objects/walls
+    const fg = new THREE.PlaneGeometry(W + 1, D + 1, 72, 54); fg.rotateX(-Math.PI / 2);
+    const pos = fg.attributes.position, col = new Float32Array(pos.count * 3); n.set(0, 1, 0);
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i);
+      let dm = Math.min(p.x - ROOF.minX, ROOF.maxX - p.x, p.z - ROOF.minZ, ROOF.maxZ - p.z) + .2;
+      for (const [x0, z0, x1, z1] of boxes) dm = Math.min(dm, Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)));
+      const ao = .5 + .5 * Math.min(1, dm / 1.3);
+      light(p, n, 0, shadow, ao).toArray(col, i * 3);
+    }
+    fg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    bakedFloor = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: floor.material.map, color: floor.material.color, vertexColors: true }));
+    g.add(bakedFloor);
+    for (const pd of puddles) { pd.userData.sm = pd.material; pd.userData.bm = new THREE.MeshBasicMaterial({ color: '#07060b', transparent: true, opacity: .55 }); }
+  }
+  function setQuality(level) {
+    quality = level; const baked = level !== 'high';
+    if (baked && !bakedFloor) bake();
+    for (const o of [...statics, ...puddles]) if (o.userData.bm) o.material = baked ? o.userData.bm : o.userData.sm;
+    floor.visible = !baked; if (bakedFloor) bakedFloor.visible = baked;
+    for (const pd of puddles) pd.visible = level !== 'low';
+    for (const s of puffs) s.visible = level !== 'low';
+    doorLight.visible = level !== 'low';
+    moonL.castShadow = level === 'high';
+  }
   function update(t) {
     for (const f of fans) f.rotation.y = t * 6;
     redM.color.setScalar(0); redM.color.r = (t % 2) < .15 ? 1 : .12; spireTip.material.color.r = ((t + 1) % 2.6) < .2 ? 1 : .15;
     const fl = .92 + Math.sin(t * 23) * .03 + (Math.sin(t * 3.1) > .985 ? -.5 : 0); doorLight.intensity = 14 * fl; lampM.color.setRGB(1 * fl, .81 * fl, .54 * fl);
-    for (const s of puffs) { const q = (t * .25 + s.userData.o) % 1; s.position.set(-9.6 + Math.sin(q * 6 + s.userData.o * 9) * .3, 1.9 + q * 3.5, 2.6 + q * .6); const sc = .6 + q * 2.2; s.scale.set(sc, sc, 1); s.material.opacity = .28 * (1 - q); }
+    if (quality !== 'low') for (const s of puffs) { const q = (t * .25 + s.userData.o) % 1; s.position.set(-9.6 + Math.sin(q * 6 + s.userData.o * 9) * .3, 1.9 + q * 3.5, 2.6 + q * .6); const sc = .6 + q * 2.2; s.scale.set(sc, sc, 1); s.material.opacity = .28 * (1 - q); }
   }
-  return { group: g, env, update, hemi, moonL };
+  return { group: g, env, update, setQuality, hemi, moonL };
 }
