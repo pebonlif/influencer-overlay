@@ -255,13 +255,18 @@ export function update(dt, t, ctx) {
   lean += ((runW * .22 + Math.min(.08, speed * .02)) * Math.min(1.6, S.weight) - lean) * k;
   airW += ((state.air ? 1 : 0) - airW) * (1 - Math.exp(-14 * dt));
   phase += dt * (S.stride * (2.2 + runW * 1.6)) * Math.min(1.5, speed / Math.max(.1, S.walkSpeed) * .6 + .4) * Math.PI;
-  const { torso, armL, armR, legL, legR, head } = ctx.proxies;
+  const { torso, armL, armR, legL, legR, head, elbowL, elbowR, kneeL, kneeR } = ctx.proxies;
   if (gaitW > .005) {
     const w = gaitW, s = Math.sin(phase);
     const legA = .42 + runW * .4, armA = .28 + runW * .5;
     const mix = (o, prop, v) => { o.rotation[prop] += (v - o.rotation[prop]) * w; };
     mix(legL, 'x', s * legA); mix(legR, 'x', -s * legA);
     mix(armL, 'x', -s * armA); mix(armR, 'x', s * armA);
+    // elbows stay bent while walking (more when running, a little more on the forward swing);
+    // knees flex most mid-swing, when that leg passes under him moving forward
+    const c = Math.cos(phase);
+    if (elbowL) { elbowL.rotation.x += (.28 + runW * .95 + Math.max(0, -s) * (.25 + runW * .2)) * w; elbowR.rotation.x += (.28 + runW * .95 + Math.max(0, s) * (.25 + runW * .2)) * w; }
+    if (kneeL) { kneeL.rotation.x += (.08 + runW * .15 + Math.max(0, c) * (.55 + runW * .75)) * w; kneeR.rotation.x += (.08 + runW * .15 + Math.max(0, -c) * (.55 + runW * .75)) * w; }
     armL.rotation.z += (-.08 - runW * .15) * w; armR.rotation.z += (.08 + runW * .15) * w;
     torso.position.y += (Math.abs(Math.cos(phase)) * (.05 + runW * .12) - .02) * w;
     torso.rotation.x += lean * w; torso.rotation.z += s * .05 * w; torso.rotation.y += -s * (.06 + runW * .05) * w;
@@ -270,6 +275,7 @@ export function update(dt, t, ctx) {
   if (airW > .01) {  // flailing tuck in the air
     const w = airW, f = Math.sin(t * 18) * .15;
     legL.rotation.x += (.7 - legL.rotation.x) * w; legR.rotation.x += (.4 - legR.rotation.x) * w;
+    if (kneeL) { kneeL.rotation.x += .5 * w; kneeR.rotation.x += .7 * w; elbowL.rotation.x += .6 * w; elbowR.rotation.x += .6 * w; }
     armL.rotation.z += (-.9 + f) * w; armR.rotation.z += (.9 - f) * w; head.rotation.x -= .15 * w;
   }
   // ---- camera: a loose operator filming Ibayo from the front
@@ -284,7 +290,9 @@ export function update(dt, t, ctx) {
       cam.yaw += shortest(mover.rotation.y - cam.yaw) * (1 - Math.exp(-a * dt));
     }
   }
-  tmp.set(mover.position.x, S.camHeight + mover.position.y * .45, mover.position.z);
+  // zooming in moves the aim up toward his face, so close-ups frame him for talking
+  const closeUp = clamp((6 - cam.dist) / 3, 0, 1), lookY = S.camHeight + closeUp * Math.max(0, 2.3 - S.camHeight);
+  tmp.set(mover.position.x, lookY + mover.position.y * .45, mover.position.z);
   cam.target.lerp(tmp, 1 - Math.exp(-S.follow * dt));
   const pivot = S.camMode === 'tripod' ? tmp.set(S.homeX, S.camHeight, S.homeZ) : cam.target;
   const h = Math.cos(cam.pitch) * cam.dist;

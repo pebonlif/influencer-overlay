@@ -83,12 +83,29 @@
   #moves .hdr { display:flex; justify-content:space-between; align-items:center; }
   #moves .hdr button { padding:3px 9px; font-size:12px; border-radius:8px; }
   #moves .err { color:#ff9a9a; }
+  #micBtn { display:flex; align-items:center; gap:7px; }
+  #micBtn i { width:8px; height:8px; border-radius:50%; background:#6c6380; }
+  #micBtn.on i { background:#e9b44c; } #micBtn.live i { background:#70f4ab; box-shadow:0 0 8px #70f4ab; }
+  #micPop { position:fixed; top:58px; right:12px; width:min(290px,calc(100vw - 24px)); max-height:calc(100vh - 80px); overflow-y:auto; background:#140f1ef5; border:1px solid #ffffff26; border-radius:14px; padding:12px; z-index:6; font-size:12.5px; box-sizing:border-box; }
+  #micPop[hidden] { display:none; }
+  #micPop .mrow { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+  #micPop .mrow b { font-size:13.5px; margin-right:auto; }
+  #micPop button { padding:5px 10px; font-size:12px; border-radius:9px; }
+  #micPop select { width:100%; margin:9px 0 6px; background:#251d38; color:#fff; border:1px solid #ffffff30; border-radius:8px; padding:5px; font:inherit; }
+  #micPop .meter { position:relative; height:9px; background:#2a2238; border-radius:5px; overflow:hidden; margin:4px 0 8px; }
+  #micPop .meter i { position:absolute; left:0; top:0; bottom:0; width:0; background:#70f4ab; }
+  #micPop .meter b { position:absolute; top:0; bottom:0; width:2px; background:#ff8fc3; }
+  #micPop label { display:grid; grid-template-columns:1fr 46px; gap:0 8px; margin:5px 0; color:#ddd3ec; }
+  #micPop label input { grid-column:1/3; width:100%; accent-color:#e978b4; margin:2px 0 0; }
+  #micPop output { text-align:right; color:#c9bedb; font-variant-numeric:tabular-nums; }
+  #micPop .err { color:#ff9a9a; margin:4px 0; } #micPop small { color:#a99cbd; }
+  body.overlay #micPop { display:none; }
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Interactive 3D character stage"></canvas>
 <div id="hud">
-  <div class="top"><div class="brand">A little world, live</div><div class="topR"><div class="live" id="pad"><span class="dot"></span><span id="padText">No controller — press any button on it</span></div><div class="live" id="relay"><span class="dot"></span><span id="relayText">Overlay link…</span></div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div><button id="movesBtn">Moves</button><button id="gear">Controls</button></div></div>
+  <div class="top"><div class="brand">A little world, live</div><div class="topR"><div class="live" id="pad"><span class="dot"></span><span id="padText">No controller — press any button on it</span></div><div class="live" id="relay"><span class="dot"></span><span id="relayText">Overlay link…</span></div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div><button id="micBtn" title="Microphone (M)"><i></i>Mic</button><button id="movesBtn">Moves</button><button id="gear">Controls</button></div></div>
   <div class="bottom"><div class="now"><small>World moment</small><div id="actionName">Taking it easy</div></div>
     <div class="buttons" aria-label="Try character actions"><button data-action="wave">Wave</button><button data-action="dance">Dance</button><button data-action="jump">Jump</button><button data-action="spin">Spin</button><button data-action="cheer">Cheer</button><button data-action="feed">Snack</button><button data-action="party">Party</button></div>
   </div>
@@ -100,6 +117,10 @@
 <h3>Find more moves</h3><input id="moveSearch" type="search" placeholder="Search 2,435 moves: dance, wave, jump, boxing…" autocomplete="off"><div id="moveResults"></div>
 <div class="foot"><button id="resetMoves">Reset moves to defaults</button></div>
 <p class="muted" id="mocapCredit"></p></aside>
+<div id="micPop" hidden><div class="mrow"><b>Microphone</b><button id="micToggle">Turn on</button><button id="micClose" aria-label="Close">✕</button></div>
+<select id="micDev" aria-label="Microphone"></select><div class="meter" title="Level; the pink line is the noise threshold"><i id="micLvl"></i><b id="micGate"></b></div>
+<p class="err" id="micErr" hidden></p><div id="micSliders"></div>
+<div class="mrow"><small>M key: mic on/off</small><button id="micReset">Reset</button></div></div>
 <div id="hint"></div><div id="toast"></div><div id="eventLog" aria-live="polite"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
@@ -107,6 +128,7 @@ import * as THREE from 'three';
 import * as Ctl from './controller.js';
 import { buildRooftop } from './rooftop.js';
 import * as Mocap from './mocap.js';
+import * as Speech from './speech.js';
 
 const canvas = document.querySelector('#scene');
 const overlay = new URLSearchParams(location.search).has('overlay');
@@ -160,18 +182,18 @@ import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoad
     m.traverse(o=>{if(!o.isMesh)return;ibayoMeshes.push(o);o.userData.std=o.material;
       const mk=s=>{const l=new THREE.MeshLambertMaterial({name:s.name,map:s.map,color:s.color,transparent:s.transparent,opacity:s.opacity,alphaTest:s.alphaTest,side:s.side,emissive:s.emissive,emissiveMap:s.emissiveMap});return l;};
       o.userData.lam=Array.isArray(o.material)?o.material.map(mk):mk(o.material);});
-    mocap=new Mocap.MocapPlayer(bones,root);mocap.init();qApplied='';applyQuality();
+    mocap=new Mocap.MocapPlayer(bones,root);mocap.init();Speech.initRig(bones,root);qApplied='';applyQuality();
     ready=true;document.body.classList.add('loaded');
   },undefined,e=>console.error('turtle load failed',e));
 });
 const TURTLE_SCALE=1.5, bones={}, ibayoMeshes=[]; let ready=false, mocap=null, rigDt=.016;
 const mover=new THREE.Group();scene.add(mover);const root=new THREE.Group();mover.add(root);
 const P=()=>new THREE.Group();
-const torso=P(),head=P(),armL=P(),armR=P(),legL=P(),legR=P(),jaw=P();torso.position.y=1.35;
+const torso=P(),head=P(),armL=P(),armR=P(),legL=P(),legR=P(),jaw=P(),elbowL=P(),elbowR=P(),kneeL=P(),kneeR=P();torso.position.y=1.35;
 const _q=new THREE.Quaternion(),_pq=new THREE.Quaternion(),_ax=new THREE.Vector3();
 function rotW(name,axis,angle){const b=bones[name];if(!b||!angle)return;b.parent.getWorldQuaternion(_pq);_ax.copy(axis).applyQuaternion(_pq.invert());b.quaternion.premultiply(_q.setFromAxisAngle(_ax,angle));b.updateMatrixWorld(true);}
 const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
-const ARM_DOWN=.62, ARM_FWD=0, ELBOW=0;
+const ARM_DOWN=.62, ARM_FWD=0, ELBOW=.16;  // small resting bend; elbows/knees also get per-frame bend from the proxies
 function applyRig(){
   if(!ready)return;
   for(const n in bones)bones[n].quaternion.copy(bones[n].userData.rest);
@@ -184,12 +206,22 @@ function applyRig(){
   // viewer-left arm = his right arm
   rotW('rShldrBend',Z,ARM_DOWN+armL.rotation.z);rotW('rShldrBend',X,-ARM_FWD-armL.rotation.x);
   rotW('lShldrBend',Z,-ARM_DOWN+armR.rotation.z);rotW('lShldrBend',X,-ARM_FWD-armR.rotation.x);
-  rotW('rForearmBend',X,-ELBOW);rotW('lForearmBend',X,-ELBOW);
+  rotW('rForearmBend',X,-(ELBOW+elbowL.rotation.x));rotW('lForearmBend',X,-(ELBOW+elbowR.rotation.x));
   rotW('rThighBend',X,-legL.rotation.x);rotW('lThighBend',X,-legR.rotation.x);
-  rotW('rShin',X,Math.max(0,legL.rotation.x)*.8+.05);rotW('lShin',X,Math.max(0,legR.rotation.x)*.8+.05);
+  rotW('rShin',X,Math.max(0,legL.rotation.x)*.8+.05+kneeL.rotation.x);rotW('lShin',X,Math.max(0,legR.rotation.x)*.8+.05+kneeR.rotation.x);
   if(mocap&&mocap.active)mocap.apply(rigDt,Ctl.S.mocapBlend);
+  applySpeech();
   const pw=Ctl.state.puppet;if(pw>.001){armIK('r',Ctl.state.armR,pw);armIK('l',Ctl.state.armL,pw);}
 }
+// Speech performance layered on top of everything (also on top of mocap moves, a bit softer there)
+function applySpeech(){const o=Speech.out;Speech.applyLips(o);
+  if(o.talk<.001&&o.jaw<.001&&Math.abs(o.hx)+Math.abs(o.hy)<.001)return;
+  const b=1-(mocap?mocap.w*.5:0);
+  rotW('abdomenUpper',X,o.tx*.5*b);rotW('chestUpper',X,o.tx*.5*b);rotW('chestUpper',Y,o.ty*b);
+  rotW('neckUpper',X,o.hx*.35*b);rotW('neckUpper',Y,o.hy*.35*b);
+  rotW('head',X,o.hx*.65*b);rotW('head',Y,o.hy*.65*b);rotW('head',Z,o.hz*b);
+  rotW('rCollar',Z,-o.shR*b);rotW('lCollar',Z,o.shL*b);   // his right shoulder is on -x
+  rotW('lowerJaw',X,o.jaw*.3);}
 // Two-bone arm IK (shoulder + elbow) toward a hand target set by a stick; blended in by w.
 const _S=new THREE.Vector3(),_E=new THREE.Vector3(),_H=new THREE.Vector3(),_T=new THREE.Vector3(),_P=new THREE.Vector3(),_n=new THREE.Vector3(),_d=new THREE.Vector3(),_e2=new THREE.Vector3(),_v1=new THREE.Vector3();
 const _wq=new THREE.Quaternion(),_q1=new THREE.Quaternion(),_sv=new THREE.Quaternion(),_fv=new THREE.Quaternion(),_mq=new THREE.Quaternion(),_pq2=new THREE.Quaternion();
@@ -271,7 +303,7 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;Ctl.mouseOrbit(e.clien
 canvas.addEventListener('pointerup',()=>drag=null);
 canvas.addEventListener('wheel',e=>Ctl.mouseZoom(e.deltaY),{passive:true});
 
-function resetPose(){root.position.x=0;root.rotation.y=0;torso.position.y=1.35;torso.rotation.set(0,0,0);head.rotation.set(0,0,0);armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);jaw.rotation.set(0,0,0);}
+function resetPose(){root.position.x=0;root.rotation.y=0;torso.position.y=1.35;torso.rotation.set(0,0,0);head.rotation.set(0,0,0);elbowL.rotation.set(0,0,0);elbowR.rotation.set(0,0,0);kneeL.rotation.set(0,0,0);kneeR.rotation.set(0,0,0);armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);jaw.rotation.set(0,0,0);}
 const clock=new THREE.Clock();let lastT=0;
 let lastFrameAt=0;
 function render(){requestAnimationFrame(render);
@@ -284,12 +316,12 @@ function render(){requestAnimationFrame(render);
   resetPose();
   torso.position.y=1.35+Math.sin(t*2.4)*.025; head.rotation.z=Math.sin(t*1.1)*.035;
   if(mocap&&mocap.playing){}
-  else if(action==='dance'){const q=(now-actionStarted)/1000;torso.position.y+=.08+Math.abs(Math.sin(q*8))*.16;torso.rotation.z=Math.sin(q*4)*.24;armL.rotation.z=-.5-Math.sin(q*7)*.75;armR.rotation.z=.5+Math.sin(q*7+Math.PI)*.75;legL.rotation.x=Math.sin(q*7)*.38;legR.rotation.x=Math.sin(q*7+Math.PI)*.38;head.rotation.z=Math.sin(q*7)*.12;}
+  else if(action==='dance'){const q=(now-actionStarted)/1000;torso.position.y+=.08+Math.abs(Math.sin(q*8))*.16;torso.rotation.z=Math.sin(q*4)*.24;elbowL.rotation.x=.5+Math.sin(q*7)*.3;elbowR.rotation.x=.5-Math.sin(q*7)*.3;kneeL.rotation.x=kneeR.rotation.x=.12+Math.abs(Math.sin(q*8))*.25;armL.rotation.z=-.5-Math.sin(q*7)*.75;armR.rotation.z=.5+Math.sin(q*7+Math.PI)*.75;legL.rotation.x=Math.sin(q*7)*.38;legR.rotation.x=Math.sin(q*7+Math.PI)*.38;head.rotation.z=Math.sin(q*7)*.12;}
   else if(action==='feed'){const q=Math.min(1,(now-actionStarted)/7200);root.position.x=.52*Math.sin(q*Math.PI);const walk=Math.sin(q*28);legL.rotation.x=walk*.35;legR.rotation.x=-walk*.35;armL.rotation.x=-walk*.15;armR.rotation.x=walk*.15;head.rotation.y=q>.46&&q<.72?.35:0;torso.rotation.z=q>.46&&q<.72?-.12:0;if(q>.46&&q<.72)setAN('Having a snack');}
-  else if(action==='wave'){const q=(now-actionStarted)/1000;armR.rotation.z=2.5+Math.sin(q*11)*.28;armR.rotation.x=Math.sin(q*11)*.18;head.rotation.z=-.13;}
+  else if(action==='wave'){const q=(now-actionStarted)/1000;elbowR.rotation.x=.55+Math.sin(q*11)*.25;armR.rotation.z=2.5+Math.sin(q*11)*.28;armR.rotation.x=Math.sin(q*11)*.18;head.rotation.z=-.13;}
   else if(action==='jump'){const q=((now-actionStarted)/1000)%1.05;const lift=Math.max(0,Math.sin(q/1.05*Math.PI));torso.position.y+=lift*.82;armL.rotation.z=-2.35;armR.rotation.z=2.35;legL.rotation.x=-lift*.5;legR.rotation.x=-lift*.5;}
   else if(action==='spin'){const q=(now-actionStarted)/1000;root.rotation.y=q*Math.PI*2;armL.rotation.z=-.9;armR.rotation.z=.9;}
-  else if(action==='cheer'){const q=(now-actionStarted)/1000;torso.position.y+=Math.abs(Math.sin(q*9))*.1;armL.rotation.z=-2.55+Math.sin(q*9)*.12;armR.rotation.z=2.55-Math.sin(q*9)*.12;}
+  else if(action==='cheer'){const q=(now-actionStarted)/1000;elbowL.rotation.x=elbowR.rotation.x=.35+Math.sin(q*9)*.15;kneeL.rotation.x=kneeR.rotation.x=Math.abs(Math.sin(q*9))*.2;torso.position.y+=Math.abs(Math.sin(q*9))*.1;armL.rotation.z=-2.55+Math.sin(q*9)*.12;armR.rotation.z=2.55-Math.sin(q*9)*.12;}
   // A little living-world rhythm: glance around, shift weight, and choose a new idle pose.
   const cycle=t%23;
   const partying=now<partyUntil;
@@ -304,7 +336,8 @@ function render(){requestAnimationFrame(render);
   if(isControl&&mocap&&mocap.playing&&Ctl.S.mocapInterrupt&&((Ctl.state.moving&&!Ctl.state.homing)||Ctl.state.air)){mocap.stop();action='idle';actionUntil=0;sendNet({t:'a',a:'idle'});}
   syncOut(now);if(roofOn)roof.update(t);
   if(action==='idle'&&!partying&&!(mocap&&mocap.playing))setAN(Ctl.state.puppet>.5?'Arm puppet':Ctl.state.air?'Jumping':Ctl.state.homing?'Heading back':Ctl.state.running?'Running':Ctl.state.moving?'Walking':'Taking it easy');
-  jaw.rotation.x=.04+Math.max(0,Math.sin(t*.9))*.05+(action!=='idle'?.12+Math.abs(Math.sin(t*7))*.08:0);
+  const so=overlay?Speech.remoteStep(dt):Speech.update(dt);
+  jaw.rotation.x=(.04+Math.max(0,Math.sin(t*.9))*.05)*(1-so.talk)+(action!=='idle'&&so.talk<.2?.12+Math.abs(Math.sin(t*7))*.08:0);
   applyRig();
   ring.rotation.z=t*(partying?1.7:.18);halo.rotation.z=-t*(partying?.9:.1);
   fill.intensity=partying?90:24;rim.intensity=partying?85:45;
@@ -353,7 +386,7 @@ function applyQuality(){
 // ?overlay only listens and follows, so Upstream needs no controller access.
 const isControl=!overlay;
 const panel=document.querySelector('#panel');
-const ctx={busy:()=>!!(mocap&&mocap.playing),env:null,onHomeSet:()=>{showToast('Home spot set');buildPanel();sendCfg();},mover,camera,proxies:{torso,armL,armR,legL,legR,head},doAction:a=>playAction(a),canAct:()=>true,remote:overlay,toggleSettings:()=>panel.classList.toggle('open')};
+const ctx={busy:()=>!!(mocap&&mocap.playing),env:null,onHomeSet:()=>{showToast('Home spot set');buildPanel();sendCfg();},mover,camera,proxies:{torso,armL,armR,legL,legR,head,elbowL,elbowR,kneeL,kneeR},doAction:a=>playAction(a),canAct:()=>true,remote:overlay,toggleSettings:()=>panel.classList.toggle('open')};
 function playAction(a){const seed=Date.now();doAction(a,'',false,seed);sendNet({t:'a',a,seed});}
 let ws=null,wsOpen=false,lastSent=0,lastSnap='';
 const relayEl=document.querySelector('#relay'),relayText=document.querySelector('#relayText');
@@ -364,7 +397,7 @@ function connect(){
   ws.onclose=()=>{wsOpen=false;relayEl.classList.remove('connected');relayText.textContent='Overlay link lost, retrying';setTimeout(connect,1500);};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.t==='peers'){relayEl.classList.toggle('connected',m.overlays>0);relayText.textContent=m.overlays?`Overlay linked (${m.overlays})`:'Overlay not open';}
-    else if(m.t==='s')Ctl.applyRemote(m.p);
+    else if(m.t==='s'){Ctl.applyRemote(m.p);Speech.applyRemote(m.p.slice(15));}
     else if(m.t==='a')doAction(m.a,'',false,m.seed);
     else if(m.t==='mv'){Mocap.setMoves(m.m);Mocap.preloadAssigned();}
     else if(m.t==='cfg'){Ctl.applySettings(m.s);if(overlay)Ctl.save();applyEnv();applyQuality();}};
@@ -372,7 +405,7 @@ function connect(){
 function sendNet(m){if(isControl&&wsOpen&&ws.readyState===1)ws.send(JSON.stringify(m));}
 // ~30 updates a second while something changes, one per second when still
 function syncOut(now){if(!isControl||!wsOpen||ws.readyState!==1)return;if(now-lastSent<33)return;
-  const p=Ctl.snapshot(mover);const k=p.join(',');if(k===lastSnap&&now-lastSent<1000)return;
+  const p=Ctl.snapshot(mover).concat(Speech.packed());const k=p.join(',');if(k===lastSnap&&now-lastSent<1000)return;
   lastSnap=k;lastSent=now;ws.send(JSON.stringify({t:'s',p}));}
 let cfgTimer;function sendCfg(now){clearTimeout(cfgTimer);cfgTimer=setTimeout(()=>sendNet({t:'cfg',s:Ctl.S}),now?0:150);}
 connect();
@@ -442,7 +475,55 @@ let searchTimer;document.querySelector('#moveSearch').oninput=()=>{clearTimeout(
 document.querySelector('#movesBtn').onclick=()=>{movesEl.classList.toggle('open');panel.classList.remove('open');buildMoveLists();};
 document.querySelector('#closeMoves').onclick=()=>movesEl.classList.remove('open');
 document.querySelector('#gear').addEventListener('click',()=>movesEl.classList.remove('open'));
-document.querySelector('#resetMoves').onclick=()=>{Mocap.resetMoves();movesChanged();Mocap.preloadAssigned().then(buildMoveLists);buildMoveLists();};
+document.querySelector('#resetMoves').onclick=()=>{Mocap.resetMoves();movesChanged();// ---------- microphone performance (compact popover) ----------
+const micPop=document.querySelector('#micPop'),micBtn=document.querySelector('#micBtn'),micLvl=document.querySelector('#micLvl'),micGate=document.querySelector('#micGate');
+const dbPct=db=>Math.max(0,Math.min(100,(db+90)/80*100));
+function micUI(){const on=Speech.status.on;document.querySelector('#micToggle').textContent=on?'Turn off':'Turn on';micBtn.classList.toggle('on',on);
+  const e=document.querySelector('#micErr');e.hidden=!Speech.status.error;e.textContent=Speech.status.error;micGate.style.left=dbPct(Speech.M.gate)+'%';
+  if(on)fillDevices();}
+async function fillDevices(){const sel=document.querySelector('#micDev'),list=await Speech.listDevices();sel.innerHTML='';
+  sel.append(el('option',{value:'',textContent:'Default microphone'}));for(const d of list)if(d.deviceId&&d.deviceId!=='default')sel.append(el('option',{value:d.deviceId,textContent:d.label||'Microphone'}));
+  sel.value=[...sel.options].some(o=>o.value===Speech.M.device)?Speech.M.device:'';}
+document.querySelector('#micDev').onchange=e=>{Speech.M.device=e.target.value;Speech.saveMic();if(Speech.status.on)Speech.start();};
+function buildMic(){const box=document.querySelector('#micSliders');box.innerHTML='';
+  for(const [k,label,min,max,step] of Speech.MIC_SCHEMA){const o=el('output'),r=el('input',{type:'range',min,max,step,value:Speech.M[k]});
+    const show=()=>o.textContent=(+r.value).toFixed(step<1?2:0);show();r.oninput=()=>{Speech.M[k]=+r.value;show();Speech.saveMic();micUI();};
+    box.append(el('label',{},label,o,r));}}
+Speech.status.onChange=micUI;
+const toggleMic=()=>Speech.status.on?Speech.stop():Speech.start();
+document.querySelector('#micToggle').onclick=toggleMic;
+micBtn.onclick=()=>{micPop.hidden=!micPop.hidden;if(!micPop.hidden){buildMic();micUI();panel.classList.remove('open');movesEl.classList.remove('open');}};
+document.querySelector('#micClose').onclick=()=>micPop.hidden=true;
+document.querySelector('#micReset').onclick=()=>{Speech.resetMic();buildMic();micUI();};
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!e.target.closest?.('input,select,textarea')&&isControl)toggleMic();});
+(function micMeter(){if(!isControl)return;requestAnimationFrame(micMeter);const live=Speech.status.on&&Speech.status.gateOpen;micBtn.classList.toggle('live',live);
+  if(!micPop.hidden)micLvl.style.width=(Speech.status.on?dbPct(Speech.status.level):0)+'%';})();
+if(isControl&&Speech.M.enabled)Speech.start();
+Mocap.preloadAssigned().then(buildMoveLists);buildMoveLists();};
+// ---------- microphone performance (compact popover) ----------
+const micPop=document.querySelector('#micPop'),micBtn=document.querySelector('#micBtn'),micLvl=document.querySelector('#micLvl'),micGate=document.querySelector('#micGate');
+const dbPct=db=>Math.max(0,Math.min(100,(db+90)/80*100));
+function micUI(){const on=Speech.status.on;document.querySelector('#micToggle').textContent=on?'Turn off':'Turn on';micBtn.classList.toggle('on',on);
+  const e=document.querySelector('#micErr');e.hidden=!Speech.status.error;e.textContent=Speech.status.error;micGate.style.left=dbPct(Speech.M.gate)+'%';
+  if(on)fillDevices();}
+async function fillDevices(){const sel=document.querySelector('#micDev'),list=await Speech.listDevices();sel.innerHTML='';
+  sel.append(el('option',{value:'',textContent:'Default microphone'}));for(const d of list)if(d.deviceId&&d.deviceId!=='default')sel.append(el('option',{value:d.deviceId,textContent:d.label||'Microphone'}));
+  sel.value=[...sel.options].some(o=>o.value===Speech.M.device)?Speech.M.device:'';}
+document.querySelector('#micDev').onchange=e=>{Speech.M.device=e.target.value;Speech.saveMic();if(Speech.status.on)Speech.start();};
+function buildMic(){const box=document.querySelector('#micSliders');box.innerHTML='';
+  for(const [k,label,min,max,step] of Speech.MIC_SCHEMA){const o=el('output'),r=el('input',{type:'range',min,max,step,value:Speech.M[k]});
+    const show=()=>o.textContent=(+r.value).toFixed(step<1?2:0);show();r.oninput=()=>{Speech.M[k]=+r.value;show();Speech.saveMic();micUI();};
+    box.append(el('label',{},label,o,r));}}
+Speech.status.onChange=micUI;
+const toggleMic=()=>Speech.status.on?Speech.stop():Speech.start();
+document.querySelector('#micToggle').onclick=toggleMic;
+micBtn.onclick=()=>{micPop.hidden=!micPop.hidden;if(!micPop.hidden){buildMic();micUI();panel.classList.remove('open');movesEl.classList.remove('open');}};
+document.querySelector('#micClose').onclick=()=>micPop.hidden=true;
+document.querySelector('#micReset').onclick=()=>{Speech.resetMic();buildMic();micUI();};
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!e.target.closest?.('input,select,textarea')&&isControl)toggleMic();});
+(function micMeter(){if(!isControl)return;requestAnimationFrame(micMeter);const live=Speech.status.on&&Speech.status.gateOpen;micBtn.classList.toggle('live',live);
+  if(!micPop.hidden)micLvl.style.width=(Speech.status.on?dbPct(Speech.status.level):0)+'%';})();
+if(isControl&&Speech.M.enabled)Speech.start();
 Mocap.preloadAssigned().then(r=>{[...Mocap.assignedIds()].forEach((id,i)=>{});if(movesEl.classList.contains('open'))buildMoveLists();});
 const padEl=document.querySelector('#pad'),padText=document.querySelector('#padText'),padInfo=document.querySelector('#padInfo');
 Ctl.state.onChange=()=>{const c=Ctl.state.connected;padEl.classList.toggle('on',c);
