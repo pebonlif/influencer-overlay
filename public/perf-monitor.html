@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Performance monitor</title>
+<script src="https://bash.tv/bash/v1.js"></script>
+<style>
+  :root{--bg:#0e1017;--card:#171a24;--line:#272b3a;--dim:#8b91a7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:#e9ecf5;font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif;padding:16px;max-width:1100px;margin:auto}
+  h1{font-size:20px;margin:0}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  button{background:#262b3b;color:#fff;border:1px solid #363c52;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+  button:hover{background:#30364a}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+  .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+  .name{font-weight:700;font-size:17px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .badge{padding:3px 9px;border-radius:99px;font-size:13px;font-weight:700}
+  .g{color:#3cff6a}.y{color:#ffd23c}.r{color:#ff5a5a}
+  .bg-g{background:#173d22;color:#6dff8e}.bg-r{background:#4a1a1a;color:#ff8686}.bg-y{background:#463b12;color:#ffe07a}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 14px;margin:10px 0}
+  .grid div span{display:block;color:var(--dim);font-size:12px}
+  .live{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
+  .live b{font-size:30px;font-variant-numeric:tabular-nums}
+  canvas{width:100%;height:90px;display:block;background:#10131b;border-radius:8px}
+  .tbl{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px;margin-top:10px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--dim);font-weight:600;font-size:12px}
+  .small{color:var(--dim);font-size:13px}
+  details summary{cursor:pointer;color:var(--dim);font-size:13px;margin-top:8px}
+  .empty{color:var(--dim);text-align:center;padding:40px 10px}
+</style>
+</head>
+<body>
+<header><h1>Overlay performance monitor</h1><div><button id="copy">Copy results</button> <button id="clear">Clear old runs</button></div></header>
+<div id="runs"><div class="empty">Waiting for a test page to report…</div></div>
+<p class="small">Updates every 2 seconds. Each test runs 3 s warm-up + 10 s measured, at 720p and 1080p, then the whole set repeats.
+"Steady" = share of frames within 25% of the typical frame time. "Hitches" = frames that took over twice as long as normal.</p>
+<script>
+const $ = id => document.getElementById(id);
+let data = { runs: [] };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fc = f => f >= 55 ? 'g' : f >= 28 ? 'y' : 'r';
+const ago = ms => ms < 5000 ? 'live' : ms < 60000 ? Math.round(ms / 1000) + ' s ago' : Math.round(ms / 60000) + ' min ago';
+function cell(r) {
+  if (!r) return '<td class="small">–</td><td></td><td></td><td></td>';
+  return `<td class="${fc(r.fps)}"><b>${r.fps}</b></td><td>${r.p50} / ${r.p95} / ${r.max}</td><td>${r.steady}%</td><td>${r.hitches} · ${r.cpuMs}</td>`;
+}
+function render() {
+  if (!data.runs.length) { $('runs').innerHTML = '<div class="empty">Waiting for a test page to report…</div>'; return; }
+  $('runs').innerHTML = data.runs.map((run, k) => {
+    const i = run.info || {}, n = run.now || {}, age = data.now - run.last, on = age < 6000;
+    const acc = i.accel || '?', ab = acc === 'Hardware GPU' ? 'bg-g' : /Software|No WebGL/.test(acc) ? 'bg-r' : 'bg-y';
+    const res = Object.values(run.results || {}); const levels = [...new Map(res.map(r => [r.level, r.name])).entries()].sort((a, b) => a[0] - b[0]);
+    const rows = levels.map(([lv, nm]) => { const a = res.find(r => r.level === lv && r.res === '720p'), b = res.find(r => r.level === lv && r.res === '1080p');
+      return `<tr><td>${esc(nm)}</td>${cell(a)}${cell(b)}</tr>`; }).join('');
+    return `<div class="card">
+      <div class="top"><div><span class="dot" style="background:${on ? '#3cff6a' : '#666'}"></span><span class="name">${esc(i.name || run.id)}</span>
+        <span class="small"> · ${on ? 'reporting now' : 'last report ' + ago(age)} · ${esc(run.ip || '')}</span></div><span class="badge ${ab}">${esc(acc)}</span></div>
+      <div class="live"><div><span class="small">Browser FPS now</span><br><b class="${fc(n.fps)}">${n.fps ?? '–'}</b></div>
+        <div><span class="small">Frame counter</span><br><b>${n.frame ?? '–'}</b></div>
+        <div><span class="small">Running</span><br>${esc(n.test || '–')} <span class="small">(round ${n.round ?? 1})</span></div></div>
+      <canvas id="sp${k}"></canvas>
+      <div class="grid">
+        <div><span>GPU renderer</span>${esc(i.renderer || 'not exposed')}</div>
+        <div><span>GPU vendor</span>${esc(i.vendor || '–')}</div>
+        <div><span>WebGL</span>${esc(i.webgl || '–')}${i.caveat ? ' · <span class="r">performance warning</span>' : ''}</div>
+        <div><span>CPU threads</span>${i.threads ?? 'not reported'}</div>
+        <div><span>Device memory</span>${i.memoryGB ? i.memoryGB + ' GB' + (i.memoryGB >= 8 ? ' (browser max)' : '') : 'not reported'}</div>
+        <div><span>CPU score (single thread)</span>${i.cpuScore ?? '–'}</div>
+        <div><span>Page size</span>${esc(i.viewport || '–')} · ${i.dpr ?? ''}x</div>
+        <div><span>Tab visibility</span>${i.visibility === 'visible' ? 'visible' : '<span class="r">' + esc(i.visibility || '?') + ' (may be throttled)</span>'}</div>
+      </div>
+      <div class="tbl"><table><thead><tr><th>Workload</th><th>720p FPS</th><th>ms typical / 95% / worst</th><th>Steady</th><th>Hitches · draw ms</th>
+        <th>1080p FPS</th><th>ms typical / 95% / worst</th><th>Steady</th><th>Hitches · draw ms</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="9" class="small">First results appear after about 13 seconds…</td></tr>'}</tbody></table></div>
+      <details><summary>Browser details</summary><p class="small">${esc(i.ua || '')}</p></details>
+    </div>`;
+  }).join('');
+  data.runs.forEach((run, k) => spark($('sp' + k), run.samples || []));
+}
+function spark(cv, s) {
+  const w = cv.clientWidth, h = cv.clientHeight, d = devicePixelRatio || 1; cv.width = w * d; cv.height = h * d;
+  const g = cv.getContext('2d'); g.scale(d, d); const pts = s.slice(-180); const top = Math.max(65, ...pts.map(p => p.fps));
+  const y = f => h - 6 - f / top * (h - 14);
+  g.font = '11px system-ui'; for (const f of [30, 60]) { g.strokeStyle = '#2a3045'; g.beginPath(); g.moveTo(0, y(f)); g.lineTo(w, y(f)); g.stroke(); g.fillStyle = '#5d647d'; g.fillText(f + ' fps', 4, y(f) - 3); }
+  if (pts.length < 2) return;
+  g.strokeStyle = '#7aa8ff'; g.lineWidth = 1.6; g.beginPath();
+  pts.forEach((p, i) => { const x = i / (pts.length - 1) * w; i ? g.lineTo(x, y(p.fps)) : g.moveTo(x, y(p.fps)); }); g.stroke();
+}
+async function poll() {
+  try { data = await (await fetch('./perf/data', { cache: 'no-store' })).json(); render(); } catch {}
+}
+poll(); setInterval(poll, 2000); addEventListener('resize', render);
+$('copy').onclick = async () => {
+  const lines = data.runs.map(r => { const i = r.info || {}; return [`# ${i.name || r.id} — ${i.accel} — ${i.renderer || ''} — ${i.threads} threads — ${i.memoryGB ?? '?'} GB`,
+    ...Object.values(r.results || {}).sort((a, b) => a.level - b.level || a.res.localeCompare(b.res)).map(x => `${x.name} @ ${x.res}: ${x.fps} fps, typical ${x.p50} ms, 95% ${x.p95} ms, worst ${x.max} ms, steady ${x.steady}%, hitches ${x.hitches}`)].join('\n'); }).join('\n\n');
+  try { await navigator.clipboard.writeText(lines); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; }
+  setTimeout(() => $('copy').textContent = 'Copy results', 1500);
+};
+$('clear').onclick = async () => { await fetch('./perf/clear', { method: 'POST' }); poll(); };
+</script>
+</body>
+</html>
