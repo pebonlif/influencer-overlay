@@ -352,7 +352,7 @@ function render(){requestAnimationFrame(render);
 // ---------- rooftop scene (control page always; overlay only if chosen in Broadcast settings) ----------
 let roof=null;
 const stageBits=[floor,ring,halo,specks,...scene.children.filter(o=>o.geometry?.type==='TorusGeometry')];
-const camLight=new THREE.PointLight('#ffe8d2',9,22,1.4);camera.add(camLight);camLight.position.set(.4,.3,0);scene.add(camera);
+const camLight=new THREE.PointLight('#ffe8d2',12,24,1.3);camera.add(camLight);camLight.position.set(.4,.3,0);scene.add(camera);
 const hemiOld=scene.children.find(o=>o.isHemisphereLight&&o.parent===scene);
 let roofOn=null;
 function applyEnv(){const on=!overlay||Ctl.S.overlayBg==='rooftop';if(on===roofOn)return;roofOn=on;
@@ -360,7 +360,7 @@ function applyEnv(){const on=!overlay||Ctl.S.overlayBg==='rooftop';if(on===roofO
   if(roof)roof.group.visible=on;applyQuality();
   camLight.visible=on;key.visible=!on;if(hemiOld)hemiOld.visible=!on;
   for(const o of stageBits)o.visible=!on&&!overlay;
-  scene.fog=on?new THREE.FogExp2('#15111c',.0055):(overlay?null:new THREE.Fog('#211a31',9,22));
+  scene.fog=on?new THREE.FogExp2('#1d1828',.0045):(overlay?null:new THREE.Fog('#211a31',9,22));
   scene.background=on?null:(overlay?null:new THREE.Color('#211a31'));renderer.setClearColor(0x000000,on||!overlay?1:0);
   ctx.env=on?roof.env:null;}
 mover.position.set(Ctl.S.homeX,0,Ctl.S.homeZ);

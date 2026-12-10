@@ -160,7 +160,7 @@ export function buildRooftop(scene) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 v; void main(){ float h = clamp(v.y,0.,1.); vec3 top = vec3(.012,.016,.04); vec3 mid = vec3(.06,.05,.1); vec3 glow = vec3(.32,.17,.12);' +
+    fragmentShader: 'varying vec3 v; void main(){ float h = clamp(v.y,0.,1.); vec3 top = vec3(.02,.028,.07); vec3 mid = vec3(.09,.08,.16); vec3 glow = vec3(.42,.24,.17);' +
       'vec3 c = mix(glow, mid, smoothstep(0.,.12,h)); c = mix(c, top, smoothstep(.12,.6,h)); if (v.y < 0.) c = glow*.6; gl_FragColor = vec4(c,1.); }',
   }));
   g.add(sky);
@@ -173,8 +173,8 @@ export function buildRooftop(scene) {
   for (let i = 0; i < 10; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: '#a7a3b8', transparent: true, depthWrite: false, opacity: .3 })); s.userData.o = i / 10; g.add(s); puffs.push(s); }
 
   // --- lights: cool moon key (shadows), dim sky/ground fill, warm door lamp (above)
-  const hemi = new THREE.HemisphereLight('#4a5a8a', '#3a2418', .9); g.add(hemi);
-  const moonL = new THREE.DirectionalLight('#aebfff', 1.5); moonL.position.set(12, 22, 10); moonL.castShadow = true;
+  const hemi = new THREE.HemisphereLight('#6273a8', '#4a3022', 1.6); g.add(hemi);
+  const moonL = new THREE.DirectionalLight('#b9c8ff', 2.4); moonL.position.set(12, 22, 10); moonL.castShadow = true;
   moonL.shadow.mapSize.set(1024, 1024); Object.assign(moonL.shadow.camera, { left: -15, right: 15, top: 14, bottom: -14, near: 1, far: 60 }); moonL.shadow.bias = -.0008;
   g.add(moonL, moonL.target);
 
@@ -188,13 +188,13 @@ export function buildRooftop(scene) {
   function bake() {
     g.updateMatrixWorld(true);
     const L = moonL.position.clone().sub(moonL.target.position).normalize();
-    const sky = new THREE.Color('#4a5a8a'), gnd = new THREE.Color('#3a2418'), moonC = new THREE.Color('#aebfff'), lampC = new THREE.Color('#ffb66b');
+    const sky = hemi.color, gnd = hemi.groundColor, moonC = moonL.color, lampC = new THREE.Color('#ffb66b');
     const lampP = doorLight.position, ray = new THREE.Raycaster(); ray.far = 60;
     const occl = statics.filter(o => o !== floor);
     const p = new THREE.Vector3(), n = new THREE.Vector3(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color(), _tc = new THREE.Color();
     function light(p, n, metal, shadowed, ao) {
-      const hw = n.y * .5 + .5; c.copy(gnd).lerp(sky, hw).multiplyScalar(.9);
-      const ndl = Math.max(0, n.dot(L)); if (ndl > 0) c.add(_tc.copy(moonC).multiplyScalar(1.5 * ndl * (shadowed ? shadowed(p, n) : 1)));
+      const hw = n.y * .5 + .5; c.copy(gnd).lerp(sky, hw).multiplyScalar(hemi.intensity);
+      const ndl = Math.max(0, n.dot(L)); if (ndl > 0) c.add(_tc.copy(moonC).multiplyScalar(moonL.intensity * ndl * (shadowed ? shadowed(p, n) : 1)));
       v.subVectors(lampP, p); const d = v.length(); const nl = Math.max(0, n.dot(v) / d);
       if (nl > 0 && d < 13) { const fall = 1 / Math.max(Math.pow(d, 1.6), .01) * Math.pow(Math.max(0, 1 - Math.pow(d / 13, 4)), 2); c.add(_tc.copy(lampC).multiplyScalar(14 * nl * fall)); }
       c.addScalar(.3 * Math.max(0, n.z * .6 + .4));                       // stands in for the camera-mounted fill light
