@@ -108,7 +108,7 @@ if(overlay){floor.visible=false;ring.visible=false;scene.children.filter(o=>o.ge
 import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js').then(({GLTFLoader})=>{
   new GLTFLoader().load('BlackTurtle.glb',g=>{
     const m=g.scene;m.scale.setScalar(TURTLE_SCALE);root.add(m);
-    const SKIN=new THREE.Color(.62*1.5,1.15*1.5,.38*1.5), skinParts=/^Body_(Face|Lips|Torso|Ears|Legs|Arms|EyeSocket|Fingernails|Toenails)/;
+    const SKIN=new THREE.Color(.55,1.55,.28), skinParts=/^Body_(Face|Lips|Torso|Ears|Legs|Arms|EyeSocket|Fingernails|Toenails)/;
     m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;for(const mt of [].concat(o.material))if(skinParts.test(mt.name))mt.color.copy(SKIN);}if(o.isBone)bones[o.name]=o;});
     for(const n in bones)bones[n].userData.rest=bones[n].quaternion.clone();
     ready=true;document.body.classList.add('loaded');
@@ -121,7 +121,7 @@ const torso=P(),head=P(),armL=P(),armR=P(),legL=P(),legR=P(),jaw=P();torso.posit
 const _q=new THREE.Quaternion(),_pq=new THREE.Quaternion(),_ax=new THREE.Vector3();
 function rotW(name,axis,angle){const b=bones[name];if(!b||!angle)return;b.parent.getWorldQuaternion(_pq);_ax.copy(axis).applyQuaternion(_pq.invert());b.quaternion.premultiply(_q.setFromAxisAngle(_ax,angle));b.updateMatrixWorld(true);}
 const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
-const ARM_DOWN=1.0;
+const ARM_DOWN=.62, ARM_FWD=0, ELBOW=0;
 function applyRig(){
   if(!ready)return;
   for(const n in bones)bones[n].quaternion.copy(bones[n].userData.rest);
@@ -132,9 +132,9 @@ function applyRig(){
   rotW('neckLower',X,.12);rotW('head',Y,head.rotation.y);rotW('head',Z,head.rotation.z);rotW('head',X,head.rotation.x-.05);
   rotW('lowerJaw',X,jaw.rotation.x);
   // viewer-left arm = his right arm
-  rotW('rShldrBend',Z,ARM_DOWN+armL.rotation.z);rotW('rShldrBend',X,-armL.rotation.x);
-  rotW('lShldrBend',Z,-ARM_DOWN+armR.rotation.z);rotW('lShldrBend',X,-armR.rotation.x);
-  rotW('rForearmBend',Y,.25);rotW('lForearmBend',Y,-.25);
+  rotW('rShldrBend',Z,ARM_DOWN+armL.rotation.z);rotW('rShldrBend',X,-ARM_FWD-armL.rotation.x);
+  rotW('lShldrBend',Z,-ARM_DOWN+armR.rotation.z);rotW('lShldrBend',X,-ARM_FWD-armR.rotation.x);
+  rotW('rForearmBend',X,-ELBOW);rotW('lForearmBend',X,-ELBOW);
   rotW('rThighBend',X,-legL.rotation.x);rotW('lThighBend',X,-legR.rotation.x);
   rotW('rShin',X,Math.max(0,legL.rotation.x)*.8+.05);rotW('lShin',X,Math.max(0,legR.rotation.x)*.8+.05);
 }
