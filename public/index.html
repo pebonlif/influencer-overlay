@@ -2,207 +2,234 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Influencer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Influencer · Character Studio</title>
 <script src="https://bash.tv/bash/v1.js"></script>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body {
-    font-family: system-ui, -apple-system, Segoe UI, sans-serif;
-    background: radial-gradient(circle at 50% 35%, #ffd6ec 0%, #c9b6ff 45%, #6a5acd 100%);
-    color: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; color:#fff; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body { background:#171323; }
+  #scene { width:100%; height:100%; display:block; touch-action:none; }
+  #hud { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; padding:clamp(12px,2vw,24px); }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .brand { font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#f9b9da; font-weight:750; text-shadow:0 2px 10px #150d25; }
+  .live { display:flex; align-items:center; gap:8px; background:#171323aa; border:1px solid #ffffff22; border-radius:99px; padding:7px 11px; font-size:12px; backdrop-filter:blur(12px); }
+  .dot { width:8px;height:8px;border-radius:50%;background:#ffbd58; }
+  .live.connected .dot { background:#70f4ab; box-shadow:0 0 10px #70f4ab; }
+  .bottom { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; }
+  .now { min-width:0; background:#171323aa; border:1px solid #ffffff22; border-radius:16px; padding:12px 16px; backdrop-filter:blur(12px); box-shadow:0 8px 34px #0002; }
+  .now small { display:block; color:#c9bedb; font-size:11px; letter-spacing:.11em; text-transform:uppercase; margin-bottom:3px; }
+  #actionName { font-size:19px; font-weight:750; }
+  .buttons { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; pointer-events:auto; }
+  button { border:1px solid #ffffff40; color:#fff; background:#251d38d9; border-radius:13px; padding:10px 14px; font:600 13px inherit; cursor:pointer; backdrop-filter:blur(10px); transition:transform .15s,background .15s; }
+  button:hover { transform:translateY(-2px);background:#63406f; }
+  button:active { transform:scale(.97); }
+  #hint { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); color:white; font-weight:700; font-size:clamp(17px,3vw,28px); text-shadow:0 2px 18px #13091c; opacity:0; transition:opacity .25s; pointer-events:none; text-align:center; }
+  #hint.show { opacity:1; }
+  #toast { position:fixed; left:50%; top:16%; transform:translate(-50%,-8px); background:#21172ddd; border:1px solid #ffffff2b; border-radius:99px; padding:9px 15px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  #eventLog { position:fixed; top:58px; right:clamp(12px,2vw,24px); display:grid; gap:6px; max-width:min(300px,52vw); }
+  .eventItem { background:#171323b8; border:1px solid #ffffff20; border-radius:12px; padding:8px 11px; font-size:12px; backdrop-filter:blur(10px); animation:enter .3s ease both; }
+  .eventItem span { color:#f9b9da; font-weight:700; }
+  @keyframes enter { from { opacity:0; transform:translateX(10px); } }
+  body.overlay #eventLog { top:auto; bottom:2vh; right:2vw; }
+  body.overlay #toast { top:8%; }
+  body.overlay { background:transparent; }
+  body.overlay #hud { padding:2vh 2vw; }
+  body.overlay .brand, body.overlay .live { display:none; }
+  body.overlay .now { background:#171323bb; }
+  body.overlay .buttons { display:none; }
+  @media(max-width:600px) {
+    #hud { padding:12px; }
+    .bottom { align-items:flex-end; }
+    .buttons { max-width:60%; gap:6px; }
+    button { padding:9px 11px; font-size:12px; }
+    .now { padding:9px 12px; }
+    #actionName { font-size:16px; }
   }
-  .stage { position: relative; width: min(80vw, 60vh); aspect-ratio: 1 / 1.2; }
-  .floor { position: absolute; left: 10%; right: 10%; bottom: 3%; height: 7%; border-radius: 50%;
-    background: rgba(40, 20, 90, .35); filter: blur(4px); transition: transform .3s; }
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  #char, #char * { transform-box: fill-box; }
-  #body { transform-origin: 50% 100%; }
-  #head { transform-origin: 50% 90%; }
-  #armL { transform-origin: 90% 10%; }
-  #armR { transform-origin: 10% 10%; }
-  #legL, #legR { transform-origin: 50% 0%; }
-
-  /* idle */
-  .idle #body { animation: breathe 2.4s ease-in-out infinite; }
-  .idle #head { animation: tilt 4s ease-in-out infinite; }
-  @keyframes breathe { 50% { transform: scaleY(1.02) translateY(-1%); } }
-  @keyframes tilt { 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
-
-  /* dance */
-  .dance #body { animation: bounce .45s ease-in-out infinite; }
-  .dance #head { animation: bob .45s ease-in-out infinite; }
-  .dance #armL { animation: armUpL .9s ease-in-out infinite; }
-  .dance #armR { animation: armUpR .9s ease-in-out infinite .45s; }
-  .dance #legL { animation: kick .9s ease-in-out infinite; }
-  .dance #legR { animation: kick .9s ease-in-out infinite .45s; }
-  @keyframes bounce { 0%,100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-6%) rotate(5deg); } }
-  @keyframes bob { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
-  @keyframes armUpL { 0%,100% { transform: rotate(0); } 50% { transform: rotate(140deg); } }
-  @keyframes armUpR { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-140deg); } }
-  @keyframes kick { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-25deg); } }
-
-  /* wave */
-  .wave #armR { animation: waveArm .5s ease-in-out infinite alternate; }
-  .wave #head { animation: tilt 1.5s ease-in-out infinite; }
-  @keyframes waveArm { from { transform: rotate(-150deg); } to { transform: rotate(-110deg); } }
-
-  /* jump */
-  .jump #body { animation: jumpUp .8s cubic-bezier(.3,0,.4,1) infinite; }
-  .jump #armL { animation: flapL .8s ease-in-out infinite; }
-  .jump #armR { animation: flapR .8s ease-in-out infinite; }
-  @keyframes jumpUp { 0%,100% { transform: translateY(0) scaleY(1); } 10% { transform: translateY(0) scaleY(.88); }
-    50% { transform: translateY(-28%) scaleY(1.05); } 90% { transform: translateY(0) scaleY(.92); } }
-  @keyframes flapL { 50% { transform: rotate(120deg); } }
-  @keyframes flapR { 50% { transform: rotate(-120deg); } }
-
-  /* spin */
-  .spin #body { animation: spin 1s cubic-bezier(.5,0,.5,1) infinite; transform-origin: 50% 60%; }
-  .spin #armL { transform: rotate(70deg); }
-  .spin #armR { transform: rotate(-70deg); }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* cheer */
-  .cheer #armL { animation: cheerL .3s ease-in-out infinite alternate; }
-  .cheer #armR { animation: cheerR .3s ease-in-out infinite alternate; }
-  .cheer #body { animation: hop .3s ease-in-out infinite alternate; }
-  @keyframes cheerL { from { transform: rotate(150deg); } to { transform: rotate(170deg); } }
-  @keyframes cheerR { from { transform: rotate(-150deg); } to { transform: rotate(-170deg); } }
-  @keyframes hop { to { transform: translateY(-4%); } }
-
-  .mouth-open { display: none; }
-  .dance .mouth-open, .cheer .mouth-open, .jump .mouth-open { display: inline; }
-  .dance .mouth-smile, .cheer .mouth-smile, .jump .mouth-smile { display: none; }
-
-  .bubble { position: absolute; left: 50%; top: -2%; transform: translate(-50%, -10px) scale(.8); opacity: 0;
-    background: #fff; color: #3b2a7a; padding: 10px 16px; border-radius: 18px; font-weight: 700;
-    max-width: 90%; text-align: center; transition: .25s; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
-  .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
-
-  .status { position: fixed; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px;
-    background: rgba(0,0,0,.25); padding: 6px 12px; border-radius: 999px; font-size: 13px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f5a; }
-  .live .dot { background: #4f8; box-shadow: 0 0 8px #4f8; }
-
-  .feed { position: fixed; right: 12px; bottom: 12px; width: min(280px, calc(100vw - 24px));
-    display: flex; flex-direction: column-reverse; gap: 6px; font-size: 13px; pointer-events: none; }
-  .feed div { background: rgba(0,0,0,.3); padding: 6px 10px; border-radius: 10px; animation: pop .3s; }
-  @keyframes pop { from { transform: translateY(10px); opacity: 0; } }
-
-  /* Stream overlay: transparent background, for a browser source / Upstream browser element */
-  body.overlay { background: transparent; align-items: flex-end; justify-content: flex-start; padding: 2vh 3vw; }
-  body.overlay .status { display: none; }
-  body.overlay .stage { width: min(38vw, 60vh); }
-  body.overlay .feed { left: auto; right: 2vw; bottom: 2vh; font-size: 18px; }
-  .hint { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(0,0,0,.3);
-    padding: 6px 14px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
-  body.overlay .hint { left: 3vw; transform: none; bottom: auto; top: 2vh; font-size: 18px; }
-  .confetti { position: fixed; top: -10px; width: 10px; height: 14px; pointer-events: none; animation: fall linear forwards; }
-  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 </style>
 </head>
 <body>
-  <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting…</span></div>
-
-  <div class="stage">
-    <div class="floor"></div>
-    <div class="bubble" id="bubble"></div>
-    <svg viewBox="0 0 200 240" id="svg">
-      <g id="char" class="idle">
-        <g id="body">
-          <g id="legL"><rect x="78" y="160" width="16" height="50" rx="8" fill="#2d2a5a"/><ellipse cx="84" cy="212" rx="13" ry="7" fill="#fff" stroke="#2d2a5a" stroke-width="2"/></g>
-          <g id="legR"><rect x="106" y="160" width="16" height="50" rx="8" fill="#2d2a5a"/><ellipse cx="116" cy="212" rx="13" ry="7" fill="#fff" stroke="#2d2a5a" stroke-width="2"/></g>
-          <g id="armL"><rect x="46" y="104" width="16" height="52" rx="8" fill="#ffcfa8"/><rect x="46" y="104" width="16" height="24" rx="8" fill="#ff4f9a"/></g>
-          <g id="armR"><rect x="138" y="104" width="16" height="52" rx="8" fill="#ffcfa8"/><rect x="138" y="104" width="16" height="24" rx="8" fill="#ff4f9a"/></g>
-          <rect x="60" y="100" width="80" height="70" rx="26" fill="#ff4f9a"/>
-          <path d="M88 112 l12 14 l12 -14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
-          <g id="head">
-            <path d="M58 60 q0 -44 42 -44 q42 0 42 44 l0 28 l-84 0z" fill="#3a1f4d"/>
-            <circle cx="100" cy="62" r="34" fill="#ffd8b8"/>
-            <path d="M66 54 q10 -30 40 -26 q24 4 28 28 q-20 -14 -40 -10 q-16 2 -28 8z" fill="#3a1f4d"/>
-            <circle cx="88" cy="64" r="4" fill="#2a1a3a"/><circle cx="112" cy="64" r="4" fill="#2a1a3a"/>
-            <circle cx="80" cy="76" r="5" fill="#ff9bbd" opacity=".6"/><circle cx="120" cy="76" r="5" fill="#ff9bbd" opacity=".6"/>
-            <path class="mouth-smile" d="M92 78 q8 8 16 0" stroke="#7a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <ellipse class="mouth-open" cx="100" cy="81" rx="7" ry="6" fill="#7a2a4a"/>
-          </g>
-        </g>
-      </g>
-    </svg>
+<canvas id="scene" aria-label="Interactive 3D character stage"></canvas>
+<div id="hud">
+  <div class="top"><div class="brand">A little world, live</div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div></div>
+  <div class="bottom"><div class="now"><small>World moment</small><div id="actionName">Taking it easy</div></div>
+    <div class="buttons" aria-label="Try character actions"><button data-action="wave">Wave</button><button data-action="dance">Dance</button><button data-action="jump">Jump</button><button data-action="spin">Spin</button><button data-action="cheer">Cheer</button><button data-action="feed">Snack</button><button data-action="party">Party</button></div>
   </div>
+</div>
+<div id="hint"></div><div id="toast"></div><div id="eventLog" aria-live="polite"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
 
-  <div class="feed" id="feed"></div>
-  <div class="hint">Type in chat: !dance !wave !jump !spin !cheer</div>
+const canvas = document.querySelector('#scene');
+const overlay = new URLSearchParams(location.search).has('overlay');
+if (overlay) document.body.classList.add('overlay');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.setClearColor(0x000000, overlay ? 0 : 1);
 
-<script>
-  if (new URLSearchParams(location.search).has('overlay')) document.body.classList.add('overlay');
-  const charEl = document.getElementById('char');
-  const bubble = document.getElementById('bubble');
-  const feed = document.getElementById('feed');
-  const statusEl = document.getElementById('status');
-  const statusText = document.getElementById('statusText');
-  const DURATION = { dance: 5000, wave: 3000, jump: 3200, spin: 3000, cheer: 3000 };
-  let backTimer, bubbleTimer;
+const scene = new THREE.Scene();
+scene.background = overlay ? null : new THREE.Color('#211a31');
+scene.fog = overlay ? null : new THREE.Fog('#211a31', 9, 22);
+const camera = new THREE.PerspectiveCamera(32, innerWidth/innerHeight, .1, 80);
+camera.position.set(0, 2.2, 8.5);
+camera.lookAt(0, 1.62, 0);
+scene.add(new THREE.HemisphereLight('#f1dcff','#48324e',2.1));
+const key = new THREE.DirectionalLight('#fff3e9',3.2); key.position.set(-3.5,6,5); key.castShadow=true; key.shadow.mapSize.set(1024,1024); key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=6;key.shadow.camera.bottom=-2; scene.add(key);
+const rim = new THREE.PointLight('#c37eff',45,12); rim.position.set(3,3,-2); scene.add(rim);
+const fill = new THREE.PointLight('#ff78b9',24,10); fill.position.set(-3,2,2); scene.add(fill);
 
-  function play(action) {
-    // restart animation even if the same action repeats
-    charEl.setAttribute('class', '');
-    void charEl.getBoundingClientRect();
-    charEl.setAttribute('class', action);
-    clearTimeout(backTimer);
-    if (action !== 'idle') backTimer = setTimeout(() => charEl.setAttribute('class', 'idle'), DURATION[action] || 3000);
-    if (action === 'cheer' || action === 'dance') confetti();
+const mat=(color,roughness=.65,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const skin=mat('#f4b993'), hair=mat('#34213d'), hairLit=mat('#55334d'), jacket=mat('#df478d',.55), jacketLight=mat('#ff78b0'), pants=mat('#392f56'), shoes=mat('#f6eaf7',.3), sole=mat('#aa79d0',.45), gold=mat('#f2bd6e',.35,.55), dark=mat('#21172a'), eyeWhite=mat('#fff8f1',.35), iris=mat('#775090',.3), mouthMat=mat('#8b3855');
+function mesh(geo,material,parent,pos=[0,0,0],scale=[1,1,1]){const o=new THREE.Mesh(geo,material);o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+function ball(parent,material,pos,scale){return mesh(new THREE.SphereGeometry(1,28,20),material,parent,pos,scale);}
+function capsule(parent,material,pos,r=.12,len=.55,radial=12){return mesh(new THREE.CapsuleGeometry(r,len,5,radial),material,parent,pos);}
+
+// Softly lit stage; transparent mode keeps the 3D canvas alpha clear for overlays.
+const floor=mesh(new THREE.CircleGeometry(4.5,64),mat('#322444',.9),scene,[0,-.04,0]); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true;
+const ring=mesh(new THREE.TorusGeometry(1.35,.018,8,96),mat('#a46fc3',.35,.3),scene,[0,.012,0]);ring.rotation.x=Math.PI/2;
+const snack=new THREE.Group();scene.add(snack);snack.position.set(.78,.02,.35);snack.visible=false;
+ball(snack,mat('#f0a447',.35),[0,.10,0],[.11,.10,.11]);
+const leaf=ball(snack,mat('#69ba77',.45),[.025,.20,0],[.045,.09,.025]);leaf.rotation.z=-.45;
+ball(snack,mat('#fff0c9',.45),[0,.015,0],[.13,.025,.12]);
+let snackUntil=0;
+for(let i=0;i<3;i++) { const disc=mesh(new THREE.TorusGeometry(1.55+i*.2,.009,6,96),mat(i%2?'#714d95':'#d76aab',.45,.15),scene,[0,.014+i*.002,0]);disc.rotation.x=Math.PI/2; }
+const halo=mesh(new THREE.TorusGeometry(1.12,.025,10,96),mat('#e9a2d0',.3,.2),scene,[0,2.95,-.4]);
+if(overlay){floor.visible=false;ring.visible=false;scene.children.filter(o=>o.geometry?.type==='TorusGeometry').forEach(o=>o.visible=false);halo.visible=false;}
+
+// The black turtle: real rigged GLB model, driven by the same pose "proxies" the old character used.
+import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js').then(({GLTFLoader})=>{
+  new GLTFLoader().load('BlackTurtle.glb',g=>{
+    const m=g.scene;m.scale.setScalar(TURTLE_SCALE);root.add(m);
+    const SKIN=new THREE.Color(.62*1.5,1.15*1.5,.38*1.5), skinParts=/^Body_(Face|Lips|Torso|Ears|Legs|Arms|EyeSocket|Fingernails|Toenails)/;
+    m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;for(const mt of [].concat(o.material))if(skinParts.test(mt.name))mt.color.copy(SKIN);}if(o.isBone)bones[o.name]=o;});
+    for(const n in bones)bones[n].userData.rest=bones[n].quaternion.clone();
+    ready=true;document.body.classList.add('loaded');
+  },undefined,e=>console.error('turtle load failed',e));
+});
+const TURTLE_SCALE=1.5, bones={}; let ready=false;
+const root=new THREE.Group();scene.add(root);
+const P=()=>new THREE.Group();
+const torso=P(),head=P(),armL=P(),armR=P(),legL=P(),legR=P(),jaw=P();torso.position.y=1.35;
+const _q=new THREE.Quaternion(),_pq=new THREE.Quaternion(),_ax=new THREE.Vector3();
+function rotW(name,axis,angle){const b=bones[name];if(!b||!angle)return;b.parent.getWorldQuaternion(_pq);_ax.copy(axis).applyQuaternion(_pq.invert());b.quaternion.premultiply(_q.setFromAxisAngle(_ax,angle));b.updateMatrixWorld(true);}
+const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
+const ARM_DOWN=1.0;
+function applyRig(){
+  if(!ready)return;
+  for(const n in bones)bones[n].quaternion.copy(bones[n].userData.rest);
+  root.updateMatrixWorld(true);
+  root.position.y=(torso.position.y-1.35);
+  rotW('hip',Y,torso.rotation.y);rotW('hip',Z,torso.rotation.z);rotW('hip',X,torso.rotation.x);
+  rotW('chestUpper',X,.06);                       // slouch
+  rotW('neckLower',X,.12);rotW('head',Y,head.rotation.y);rotW('head',Z,head.rotation.z);rotW('head',X,head.rotation.x-.05);
+  rotW('lowerJaw',X,jaw.rotation.x);
+  // viewer-left arm = his right arm
+  rotW('rShldrBend',Z,ARM_DOWN+armL.rotation.z);rotW('rShldrBend',X,-armL.rotation.x);
+  rotW('lShldrBend',Z,-ARM_DOWN+armR.rotation.z);rotW('lShldrBend',X,-armR.rotation.x);
+  rotW('rForearmBend',Y,.25);rotW('lForearmBend',Y,-.25);
+  rotW('rThighBend',X,-legL.rotation.x);rotW('lThighBend',X,-legR.rotation.x);
+  rotW('rShin',X,Math.max(0,legL.rotation.x)*.8+.05);rotW('lShin',X,Math.max(0,legR.rotation.x)*.8+.05);
+}
+
+// Decorative music notes/light flecks on the studio stage
+const specks=new THREE.Group();scene.add(specks);
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2,r=1.7+(i%3)*.3;const p=ball(specks, i%3===0?gold:mat('#cf8ecf',.45),[Math.cos(a)*r,.3+(i%4)*.38,Math.sin(a)*r-.2],[.025,.025,.025]);p.userData.phase=i*.83;}
+
+let action='idle', actionStarted=performance.now(), actionUntil=0, msgTimer;
+const actionMs={idle:0,dance:5000,wave:3500,jump:3300,spin:3200,cheer:3200};
+const label={idle:'Idle',dance:'Dancing',wave:'Waving',jump:'Jumping',spin:'Spinning',cheer:'Cheering'};
+const actionName=document.querySelector('#actionName'),hint=document.querySelector('#hint'),toast=document.querySelector('#toast'),eventLog=document.querySelector('#eventLog');
+function logEvent(text,from=''){
+  const item=document.createElement('div');item.className='eventItem';
+  const who=document.createElement('span');who.textContent=from?from+' · ':'';
+  item.append(who,document.createTextNode(text));eventLog.prepend(item);
+  while(eventLog.children.length>3)eventLog.lastChild.remove();
+  setTimeout(()=>item.remove(),6000);
+}
+function doAction(next,from='',isChat=false){
+  if(next==='feed'){
+    const now=performance.now();
+    snack.visible=true;snackUntil=now+12000;
+    action='feed';actionStarted=now;actionUntil=now+7200;actionName.textContent='Going for a snack';
+    logEvent('A snack appeared — he goes to investigate',from||'World event');
+    if(from){toast.textContent=from+' changed the tank';toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
+    return;
   }
-
-  function say(text) {
-    bubble.textContent = text;
-    bubble.classList.add('show');
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3500);
+  if(next==='party'){
+    partyUntil=performance.now()+6500;logEvent('The lights are changing!',from||'World event');
+    if(from){toast.textContent=from+' started a party';toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
+    return;
   }
+  if(!actionMs.hasOwnProperty(next))return;
+  action=next;actionStarted=performance.now();actionUntil=action==='idle'?0:actionStarted+actionMs[action];
+  actionName.textContent=action==='idle'?'Taking it easy':label[action];
+  if(from){toast.textContent=from+' · !'+action;toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
+  if(isChat)logEvent(label[action],from);
+  if(action!=='idle'){hint.textContent='!'+action.toUpperCase();hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.classList.remove('show'),850);}
+}
+let hintTimer,partyUntil=0;
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>doAction(b.dataset.action)));
 
-  function log(cmd) {
-    const d = document.createElement('div');
-    d.textContent = (cmd.from ? cmd.from + ': ' : '') + cmd.action;
-    feed.prepend(d);
-    while (feed.children.length > 4) feed.lastChild.remove();
-    setTimeout(() => d.remove(), 8000);
+// Drag to orbit the camera; scroll/pinch wheel to zoom.
+let drag=null,theta=0,camRadius=8.5,camY=2.2;
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;theta+=(e.clientX-drag[0])*.008;camY=Math.max(1.25,Math.min(3.2,camY+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];});
+canvas.addEventListener('pointerup',()=>drag=null);
+canvas.addEventListener('wheel',e=>{camRadius=Math.max(5.6,Math.min(11,camRadius+e.deltaY*.006));},{passive:true});
+
+function resetPose(){root.position.x=0;torso.position.y=1.35;torso.rotation.set(0,0,0);head.rotation.set(0,0,0);armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);jaw.rotation.set(0,0,0);}
+const clock=new THREE.Clock();
+function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();const now=performance.now();if(action!=='idle'&&now>=actionUntil){action='idle';actionName.textContent='Taking it easy';}
+  if(snack.visible&&now>=snackUntil)snack.visible=false;
+  snack.position.y=.02+Math.sin(t*3)*.018;
+  if(action==='idle'&&snack.visible&&snack.position.x>.5){head.rotation.y=.14;}
+  resetPose();
+  torso.position.y=1.35+Math.sin(t*2.4)*.025; head.rotation.z=Math.sin(t*1.1)*.035;
+  if(action==='dance'){const q=(now-actionStarted)/1000;torso.position.y+=.08+Math.abs(Math.sin(q*8))*.16;torso.rotation.z=Math.sin(q*4)*.24;armL.rotation.z=-.5-Math.sin(q*7)*.75;armR.rotation.z=.5+Math.sin(q*7+Math.PI)*.75;legL.rotation.x=Math.sin(q*7)*.38;legR.rotation.x=Math.sin(q*7+Math.PI)*.38;head.rotation.z=Math.sin(q*7)*.12;}
+  else if(action==='feed'){const q=Math.min(1,(now-actionStarted)/7200);root.position.x=.52*Math.sin(q*Math.PI);const walk=Math.sin(q*28);legL.rotation.x=walk*.35;legR.rotation.x=-walk*.35;armL.rotation.x=-walk*.15;armR.rotation.x=walk*.15;head.rotation.y=q>.46&&q<.72?.35:0;torso.rotation.z=q>.46&&q<.72?-.12:0;if(q>.46&&q<.72)actionName.textContent='Having a snack';}
+  else if(action==='wave'){const q=(now-actionStarted)/1000;armR.rotation.z=2.5+Math.sin(q*11)*.28;armR.rotation.x=Math.sin(q*11)*.18;head.rotation.z=-.13;}
+  else if(action==='jump'){const q=((now-actionStarted)/1000)%1.05;const lift=Math.max(0,Math.sin(q/1.05*Math.PI));torso.position.y+=lift*.82;armL.rotation.z=-2.35;armR.rotation.z=2.35;legL.rotation.x=-lift*.5;legR.rotation.x=-lift*.5;}
+  else if(action==='spin'){const q=(now-actionStarted)/1000;root.rotation.y=q*Math.PI*2;armL.rotation.z=-.9;armR.rotation.z=.9;}
+  else if(action==='cheer'){const q=(now-actionStarted)/1000;torso.position.y+=Math.abs(Math.sin(q*9))*.1;armL.rotation.z=-2.55+Math.sin(q*9)*.12;armR.rotation.z=2.55-Math.sin(q*9)*.12;}
+  // A little living-world rhythm: glance around, shift weight, and choose a new idle pose.
+  const cycle=t%23;
+  const partying=now<partyUntil;
+  if(action==='idle'){
+    torso.rotation.y=Math.sin(t*.36)*.08;
+    if(cycle>7&&cycle<10){head.rotation.y=Math.sin((cycle-7)*Math.PI/3)*.32;armR.rotation.z=.10;}
+    else if(cycle>16&&cycle<18){head.rotation.z=.14;armL.rotation.z=-.13;}
+    if(cycle>10&&cycle<13){legL.rotation.x=Math.sin((cycle-10)*Math.PI/3)*.10;}
+    if(partying){const danceBeat=Math.sin(t*6);torso.position.y+=.065+Math.abs(danceBeat)*.11;armL.rotation.z=-.5-danceBeat*.48;armR.rotation.z=.5+danceBeat*.48;legL.rotation.x=danceBeat*.22;legR.rotation.x=-danceBeat*.22;}
   }
+  jaw.rotation.x=.04+Math.max(0,Math.sin(t*.9))*.05+(action!=='idle'?.12+Math.abs(Math.sin(t*7))*.08:0);
+  applyRig();
+  ring.rotation.z=t*(partying?1.7:.18);halo.rotation.z=-t*(partying?.9:.1);
+  fill.intensity=partying?90:24;rim.intensity=partying?85:45;
+  if(partying){fill.color.setHSL((t*.14)%1,.8,.65);rim.color.setHSL((t*.14+.48)%1,.8,.65);}
+  else {fill.color.set('#ff78b9');rim.color.set('#c37eff');}
+  specks.children.forEach((p,i)=>{p.position.y=.3+(i%4)*.38+Math.sin(t*1.4+p.userData.phase)*.09;p.rotation.y=t*.35;});
+  camera.position.set(Math.sin(theta)*camRadius,camY,Math.cos(theta)*camRadius);camera.lookAt(0,1.62,0);
+  renderer.render(scene,camera);
+}
+render();
+window.bash?.preview?.onCapture?.(({capture,signal})=>{if(signal.aborted)return;renderer.render(scene,camera);capture();});
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);
 
-  function confetti() {
-    const colors = ['#ff4f9a', '#ffd34f', '#4fd1ff', '#7dff8a', '#fff'];
-    for (let i = 0; i < 40; i++) {
-      const c = document.createElement('div');
-      c.className = 'confetti';
-      c.style.left = Math.random() * 100 + 'vw';
-      c.style.background = colors[i % colors.length];
-      c.style.animationDuration = 1.8 + Math.random() * 1.5 + 's';
-      c.style.animationDelay = Math.random() * .4 + 's';
-      document.body.appendChild(c);
-      setTimeout(() => c.remove(), 4000);
-    }
-  }
-
-  function connect() {
-    const es = new EventSource('events');
-    es.onopen = () => { statusEl.classList.add('live'); statusText.textContent = 'Live'; };
-    es.onerror = () => { statusEl.classList.remove('live'); statusText.textContent = 'Reconnecting…'; };
-    es.addEventListener('command', (e) => {
-      const cmd = JSON.parse(e.data);
-      play(cmd.action);
-      if (cmd.message) say(cmd.message);
-      log(cmd);
-    });
-  }
-  connect();
-  // Keep free hosting awake while the stream has this page open
-  setInterval(() => fetch('status', { cache: 'no-store' }).catch(() => {}), 5 * 60 * 1000);
-
-  // Tap the character to try a random move
-  document.getElementById('svg').addEventListener('click', () => {
-    const moves = ['dance', 'wave', 'jump', 'spin', 'cheer'];
-    play(moves[Math.floor(Math.random() * moves.length)]);
-  });
+// Existing YouTube/webhook server pushes commands to every open scene over SSE.
+const live=document.querySelector('#live'),liveText=document.querySelector('#liveText');
+const es=new EventSource('/events');es.onopen=()=>{live.classList.add('connected');liveText.textContent='Chat connected';};es.onerror=()=>{live.classList.remove('connected');liveText.textContent='Reconnecting…';};
+es.addEventListener('command',e=>{const c=JSON.parse(e.data);doAction(c.action,c.from||'',true);});
+// Keep the free app awake while the overlay page stays open on stream.
+setInterval(()=>fetch('/status',{cache:'no-store'}).catch(()=>{}),5*60*1000);
 </script>
 </body>
 </html>

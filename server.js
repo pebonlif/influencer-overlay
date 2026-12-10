@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const ACTIONS = ['dance', 'wave', 'jump', 'spin', 'cheer', 'idle'];
+const ACTIONS = ['dance', 'wave', 'jump', 'spin', 'cheer', 'idle', 'feed', 'party'];
 const clients = new Set();
 const { YouTubeChat, videoIdFrom } = require('./youtube-chat');
 const YT_VIDEO = videoIdFrom(process.env.YT_VIDEO || 'https://www.youtube.com/live/trZLSO-4M4g');
@@ -99,7 +99,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-// YouTube chat: "!dance" (or just "dance") triggers that move
+// YouTube chat: supported !commands (or plain action names) trigger character/world events
 if (YT_VIDEO) {
   new YouTubeChat({
     videoId: YT_VIDEO,
