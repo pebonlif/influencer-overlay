@@ -39,6 +39,24 @@
   body.overlay .brand, body.overlay .live { display:none; }
   body.overlay .now { background:#171323bb; }
   body.overlay .buttons { display:none; }
+  #pad { display:flex; align-items:center; gap:8px; }
+  #pad.on .dot, #relay.connected .dot { background:#70f4ab; box-shadow:0 0 10px #70f4ab; }
+  .topR { display:flex; gap:8px; align-items:center; pointer-events:auto; flex-wrap:wrap; justify-content:flex-end; }
+  #gear { padding:7px 12px; border-radius:99px; font-size:12px; }
+  #panel { position:fixed; top:0; right:0; bottom:0; width:min(360px,100vw); background:#140f1ef2; border-left:1px solid #ffffff22; overflow-y:auto; padding:16px 16px 40px; transform:translateX(105%); transition:transform .25s; z-index:5; backdrop-filter:blur(14px); }
+  #panel.open { transform:none; }
+  #panel h2 { font-size:15px; margin:0 0 4px; } #panel h3 { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#f9b9da; margin:18px 0 8px; }
+  #panel .row { display:grid; grid-template-columns:1fr 54px; gap:4px 8px; align-items:center; font-size:12.5px; margin:7px 0; }
+  #panel .row input[type=range] { grid-column:1/3; width:100%; accent-color:#e978b4; }
+  #panel .row output { text-align:right; color:#c9bedb; font-variant-numeric:tabular-nums; }
+  #panel select { grid-column:1/3; background:#251d38; color:#fff; border:1px solid #ffffff30; border-radius:8px; padding:6px; font:inherit; }
+  #panel .bind { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; margin:5px 0; gap:8px; }
+  #panel .bind button { padding:5px 10px; font-size:12px; border-radius:9px; min-width:130px; }
+  #panel .bind button.wait { background:#8d3d6c; }
+  #panel .muted { color:#a99cbd; font-size:12px; line-height:1.45; margin:4px 0; }
+  #panel .close { position:absolute; top:12px; right:12px; padding:5px 10px; }
+  #panel .foot { display:flex; gap:8px; margin-top:18px; }
+  body.overlay #panel, body.overlay .topR { display:none; }
   @media(max-width:600px) {
     #hud { padding:12px; }
     .bottom { align-items:flex-end; }
@@ -52,15 +70,18 @@
 <body>
 <canvas id="scene" aria-label="Interactive 3D character stage"></canvas>
 <div id="hud">
-  <div class="top"><div class="brand">A little world, live</div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div></div>
+  <div class="top"><div class="brand">A little world, live</div><div class="topR"><div class="live" id="pad"><span class="dot"></span><span id="padText">No controller — press any button on it</span></div><div class="live" id="relay"><span class="dot"></span><span id="relayText">Overlay link…</span></div><div class="live" id="live"><span class="dot"></span><span id="liveText">Connecting to chat…</span></div><button id="gear">Controls</button></div></div>
   <div class="bottom"><div class="now"><small>World moment</small><div id="actionName">Taking it easy</div></div>
     <div class="buttons" aria-label="Try character actions"><button data-action="wave">Wave</button><button data-action="dance">Dance</button><button data-action="jump">Jump</button><button data-action="spin">Spin</button><button data-action="cheer">Cheer</button><button data-action="feed">Snack</button><button data-action="party">Party</button></div>
   </div>
 </div>
+<aside id="panel" aria-label="Controller settings"><button class="close" id="closePanel">Close</button><h2>Controller &amp; camera</h2><p class="muted" id="padInfo"></p><div id="settings"></div><h3>Buttons</h3><p class="muted">Click a button, then press the controller button you want.</p><div id="binds"></div><div class="foot"><button id="setHome">Set home to where Ibayo stands</button><button id="resetAll">Reset to defaults</button></div><p class="muted">Keyboard: WASD move, Shift run, arrows camera, Space jump, F hold for arm puppet, Q/E zoom, R camera to front, H set home.</p></aside>
 <div id="hint"></div><div id="toast"></div><div id="eventLog" aria-live="polite"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import * as Ctl from './controller.js';
+import { buildRooftop } from './rooftop.js';
 
 const canvas = document.querySelector('#scene');
 const overlay = new URLSearchParams(location.search).has('overlay');
@@ -78,7 +99,7 @@ renderer.setClearColor(0x000000, overlay ? 0 : 1);
 const scene = new THREE.Scene();
 scene.background = overlay ? null : new THREE.Color('#211a31');
 scene.fog = overlay ? null : new THREE.Fog('#211a31', 9, 22);
-const camera = new THREE.PerspectiveCamera(32, innerWidth/innerHeight, .1, 80);
+const camera = new THREE.PerspectiveCamera(32, innerWidth/innerHeight, .1, 900);
 camera.position.set(0, 2.2, 8.5);
 camera.lookAt(0, 1.62, 0);
 scene.add(new THREE.HemisphereLight('#f1dcff','#48324e',2.1));
@@ -93,7 +114,7 @@ function ball(parent,material,pos,scale){return mesh(new THREE.SphereGeometry(1,
 function capsule(parent,material,pos,r=.12,len=.55,radial=12){return mesh(new THREE.CapsuleGeometry(r,len,5,radial),material,parent,pos);}
 
 // Softly lit stage; transparent mode keeps the 3D canvas alpha clear for overlays.
-const floor=mesh(new THREE.CircleGeometry(4.5,64),mat('#322444',.9),scene,[0,-.04,0]); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true;
+const floor=mesh(new THREE.CircleGeometry(14,96),mat('#322444',.9),scene,[0,-.04,0]); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true;
 const ring=mesh(new THREE.TorusGeometry(1.35,.018,8,96),mat('#a46fc3',.35,.3),scene,[0,.012,0]);ring.rotation.x=Math.PI/2;
 const snack=new THREE.Group();scene.add(snack);snack.position.set(.78,.02,.35);snack.visible=false;
 ball(snack,mat('#f0a447',.35),[0,.10,0],[.11,.10,.11]);
@@ -115,7 +136,7 @@ import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoad
   },undefined,e=>console.error('turtle load failed',e));
 });
 const TURTLE_SCALE=1.5, bones={}; let ready=false;
-const root=new THREE.Group();scene.add(root);
+const mover=new THREE.Group();scene.add(mover);const root=new THREE.Group();mover.add(root);
 const P=()=>new THREE.Group();
 const torso=P(),head=P(),armL=P(),armR=P(),legL=P(),legR=P(),jaw=P();torso.position.y=1.35;
 const _q=new THREE.Quaternion(),_pq=new THREE.Quaternion(),_ax=new THREE.Vector3();
@@ -137,6 +158,31 @@ function applyRig(){
   rotW('rForearmBend',X,-ELBOW);rotW('lForearmBend',X,-ELBOW);
   rotW('rThighBend',X,-legL.rotation.x);rotW('lThighBend',X,-legR.rotation.x);
   rotW('rShin',X,Math.max(0,legL.rotation.x)*.8+.05);rotW('lShin',X,Math.max(0,legR.rotation.x)*.8+.05);
+  const pw=Ctl.state.puppet;if(pw>.001){armIK('r',Ctl.state.armR,pw);armIK('l',Ctl.state.armL,pw);}
+}
+// Two-bone arm IK (shoulder + elbow) toward a hand target set by a stick; blended in by w.
+const _S=new THREE.Vector3(),_E=new THREE.Vector3(),_H=new THREE.Vector3(),_T=new THREE.Vector3(),_P=new THREE.Vector3(),_n=new THREE.Vector3(),_d=new THREE.Vector3(),_e2=new THREE.Vector3(),_v1=new THREE.Vector3();
+const _wq=new THREE.Quaternion(),_q1=new THREE.Quaternion(),_sv=new THREE.Quaternion(),_fv=new THREE.Quaternion(),_mq=new THREE.Quaternion(),_pq2=new THREE.Quaternion();
+function rotBoneWorld(b,q){b.getWorldQuaternion(_wq);_wq.premultiply(q);b.parent.getWorldQuaternion(_pq2);b.quaternion.copy(_pq2.invert().multiply(_wq));b.updateMatrixWorld(true);}
+function armIK(side,stick,w){
+  const sh=bones[side+'ShldrBend'],fa=bones[side+'ForearmBend'],hd=bones[side+'Hand'];if(!sh||!fa||!hd)return;
+  _sv.copy(sh.quaternion);_fv.copy(fa.quaternion);
+  sh.getWorldPosition(_S);fa.getWorldPosition(_E);hd.getWorldPosition(_H);
+  const a=_S.distanceTo(_E),b=_E.distanceTo(_H),out=side==='l'?1:-1;
+  mover.getWorldQuaternion(_mq);
+  const m=Math.min(1,Math.hypot(stick[0],stick[1]));
+  _n.set(out*.25,-1,.35).normalize();_d.set(stick[0],-stick[1],.55).normalize();
+  _n.lerp(_d,m).normalize().applyQuaternion(_mq);
+  _T.copy(_S).addScaledVector(_n,(a+b)*Ctl.S.armReach);
+  _P.set(out*.6,-.5,-.6).normalize().applyQuaternion(_mq);
+  const d=Math.max(1e-3,Math.min(_S.distanceTo(_T),(a+b)*.999));_d.subVectors(_T,_S).normalize();
+  const cosA=THREE.MathUtils.clamp((a*a+d*d-b*b)/(2*a*d),-1,1),along=a*cosA,hh=a*Math.sqrt(1-cosA*cosA);
+  _P.addScaledVector(_d,-_P.dot(_d)).normalize();
+  _e2.copy(_S).addScaledVector(_d,along).addScaledVector(_P,hh);
+  _q1.setFromUnitVectors(_v1.subVectors(_E,_S).normalize(),_e2.sub(_S).normalize());rotBoneWorld(sh,_q1);
+  fa.getWorldPosition(_E);hd.getWorldPosition(_H);
+  _q1.setFromUnitVectors(_v1.subVectors(_H,_E).normalize(),_e2.subVectors(_T,_E).normalize());rotBoneWorld(fa,_q1);
+  sh.quaternion.copy(_sv.slerp(sh.quaternion,w));fa.quaternion.copy(_fv.slerp(fa.quaternion,w));sh.updateMatrixWorld(true);
 }
 
 // Decorative music notes/light flecks on the studio stage
@@ -176,18 +222,18 @@ function doAction(next,from='',isChat=false){
   if(action!=='idle'){hint.textContent='!'+action.toUpperCase();hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.classList.remove('show'),850);}
 }
 let hintTimer,partyUntil=0;
-document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>doAction(b.dataset.action)));
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>playAction(b.dataset.action)));
 
-// Drag to orbit the camera; scroll/pinch wheel to zoom.
-let drag=null,theta=0,camRadius=8.5,camY=2.2;
+// Drag to orbit the camera; scroll wheel to zoom (same camera the controller drives).
+let drag=null;
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;theta+=(e.clientX-drag[0])*.008;camY=Math.max(1.25,Math.min(3.2,camY+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;Ctl.mouseOrbit(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY];});
 canvas.addEventListener('pointerup',()=>drag=null);
-canvas.addEventListener('wheel',e=>{camRadius=Math.max(5.6,Math.min(11,camRadius+e.deltaY*.006));},{passive:true});
+canvas.addEventListener('wheel',e=>Ctl.mouseZoom(e.deltaY),{passive:true});
 
-function resetPose(){root.position.x=0;torso.position.y=1.35;torso.rotation.set(0,0,0);head.rotation.set(0,0,0);armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);jaw.rotation.set(0,0,0);}
-const clock=new THREE.Clock();
-function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();const now=performance.now();if(action!=='idle'&&now>=actionUntil){action='idle';actionName.textContent='Taking it easy';}
+function resetPose(){root.position.x=0;root.rotation.y=0;torso.position.y=1.35;torso.rotation.set(0,0,0);head.rotation.set(0,0,0);armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);jaw.rotation.set(0,0,0);}
+const clock=new THREE.Clock();let lastT=0;
+function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();const dt=t-lastT;lastT=t;const now=performance.now();if(action!=='idle'&&now>=actionUntil){action='idle';actionName.textContent='Taking it easy';}
   if(snack.visible&&now>=snackUntil)snack.visible=false;
   snack.position.y=.02+Math.sin(t*3)*.018;
   if(action==='idle'&&snack.visible&&snack.position.x>.5){head.rotation.y=.14;}
@@ -209,16 +255,95 @@ function render(){requestAnimationFrame(render);const t=clock.getElapsedTime();c
     if(cycle>10&&cycle<13){legL.rotation.x=Math.sin((cycle-10)*Math.PI/3)*.10;}
     if(partying){const danceBeat=Math.sin(t*6);torso.position.y+=.065+Math.abs(danceBeat)*.11;armL.rotation.z=-.5-danceBeat*.48;armR.rotation.z=.5+danceBeat*.48;legL.rotation.x=danceBeat*.22;legR.rotation.x=-danceBeat*.22;}
   }
+  Ctl.update(dt,t,ctx);syncOut(now);if(roofOn)roof.update(t);
+  if(action==='idle'&&!partying)actionName.textContent=Ctl.state.puppet>.5?'Arm puppet':Ctl.state.air?'Jumping':Ctl.state.homing?'Heading back':Ctl.state.running?'Running':Ctl.state.moving?'Walking':'Taking it easy';
   jaw.rotation.x=.04+Math.max(0,Math.sin(t*.9))*.05+(action!=='idle'?.12+Math.abs(Math.sin(t*7))*.08:0);
   applyRig();
   ring.rotation.z=t*(partying?1.7:.18);halo.rotation.z=-t*(partying?.9:.1);
   fill.intensity=partying?90:24;rim.intensity=partying?85:45;
+  if(roofOn){fill.position.set(mover.position.x-3,2,mover.position.z+2);rim.position.set(mover.position.x+3,3,mover.position.z-2);if(!partying){fill.intensity=0;rim.intensity=14;rim.color.set('#7f8cff');}}
   if(partying){fill.color.setHSL((t*.14)%1,.8,.65);rim.color.setHSL((t*.14+.48)%1,.8,.65);}
   else {fill.color.set('#ff78b9');rim.color.set('#c37eff');}
   specks.children.forEach((p,i)=>{p.position.y=.3+(i%4)*.38+Math.sin(t*1.4+p.userData.phase)*.09;p.rotation.y=t*.35;});
-  camera.position.set(Math.sin(theta)*camRadius,camY,Math.cos(theta)*camRadius);camera.lookAt(0,1.62,0);
   renderer.render(scene,camera);
 }
+// ---------- rooftop scene (control page always; overlay only if chosen in Broadcast settings) ----------
+const roof=buildRooftop(scene);
+const stageBits=[floor,ring,halo,specks,...scene.children.filter(o=>o.geometry?.type==='TorusGeometry')];
+const camLight=new THREE.PointLight('#ffe8d2',9,22,1.4);camera.add(camLight);camLight.position.set(.4,.3,0);scene.add(camera);
+const hemiOld=scene.children.find(o=>o.isHemisphereLight&&o.parent===scene);
+let roofOn=null;
+function applyEnv(){const on=!overlay||Ctl.S.overlayBg==='rooftop';if(on===roofOn)return;roofOn=on;
+  roof.group.visible=on;camLight.visible=on;key.visible=!on;if(hemiOld)hemiOld.visible=!on;
+  for(const o of stageBits)o.visible=!on&&!overlay;
+  scene.fog=on?new THREE.FogExp2('#15111c',.0055):(overlay?null:new THREE.Fog('#211a31',9,22));
+  scene.background=on?null:(overlay?null:new THREE.Color('#211a31'));renderer.setClearColor(0x000000,on||!overlay?1:0);
+  ctx.env=on?roof.env:null;}
+mover.position.set(Ctl.S.homeX,0,Ctl.S.homeZ);
+
+// ---------- controller glue + overlay relay ----------
+// The normal page is the control page (reads the controller, runs Ibayo, sends small updates).
+// ?overlay only listens and follows, so Upstream needs no controller access.
+const isControl=!overlay;
+const panel=document.querySelector('#panel');
+const ctx={env:null,onHomeSet:()=>{showToast('Home spot set');buildPanel();sendCfg();},mover,camera,proxies:{torso,armL,armR,legL,legR,head},doAction:a=>playAction(a),canAct:()=>true,remote:overlay,toggleSettings:()=>panel.classList.toggle('open')};
+function playAction(a){doAction(a);sendNet({t:'a',a});}
+let ws=null,wsOpen=false,lastSent=0,lastSnap='';
+const relayEl=document.querySelector('#relay'),relayText=document.querySelector('#relayText');
+function connect(){
+  const key=new URLSearchParams(location.search).get('key');
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/relay?role='+(isControl?'control':'overlay')+(key?'&key='+encodeURIComponent(key):''));
+  ws.onopen=()=>{wsOpen=true;if(isControl)sendCfg(true);};
+  ws.onclose=()=>{wsOpen=false;relayEl.classList.remove('connected');relayText.textContent='Overlay link lost, retrying';setTimeout(connect,1500);};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+    if(m.t==='peers'){relayEl.classList.toggle('connected',m.overlays>0);relayText.textContent=m.overlays?`Overlay linked (${m.overlays})`:'Overlay not open';}
+    else if(m.t==='s')Ctl.applyRemote(m.p);
+    else if(m.t==='a')doAction(m.a);
+    else if(m.t==='cfg'){Ctl.applySettings(m.s);applyEnv();}};
+}
+function sendNet(m){if(isControl&&wsOpen&&ws.readyState===1)ws.send(JSON.stringify(m));}
+// ~30 updates a second while something changes, one per second when still
+function syncOut(now){if(!isControl||!wsOpen||ws.readyState!==1)return;if(now-lastSent<33)return;
+  const p=Ctl.snapshot(mover);const k=p.join(',');if(k===lastSnap&&now-lastSent<1000)return;
+  lastSnap=k;lastSent=now;ws.send(JSON.stringify({t:'s',p}));}
+let cfgTimer;function sendCfg(now){clearTimeout(cfgTimer);cfgTimer=setTimeout(()=>sendNet({t:'cfg',s:Ctl.S}),now?0:150);}
+connect();
+
+// settings panel
+document.querySelector('#gear').onclick=()=>panel.classList.toggle('open');
+document.querySelector('#closePanel').onclick=()=>panel.classList.remove('open');
+function changed(){Ctl.save();sendCfg();applyEnv();}
+function showToast(x){toast.textContent=x;toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}
+function buildPanel(){const box=document.querySelector('#settings');box.innerHTML='';
+  for(const g of Ctl.SCHEMA){const h=document.createElement('h3');h.textContent=g.group;box.append(h);
+    for(const it of g.items){const [key,label]=it;const row=document.createElement('label');row.className='row';
+      const name=document.createElement('span');name.textContent=label;row.append(name);
+      if(it[2]==='bool'){const c=document.createElement('input');c.type='checkbox';c.checked=!!Ctl.S[key];c.onchange=()=>{Ctl.S[key]=c.checked;changed();};row.append(c);}
+      else if(Array.isArray(it[2])){const sel=document.createElement('select');for(const [v,l] of it.slice(2)){const o=document.createElement('option');o.value=v;o.textContent=l;sel.append(o);}sel.value=Ctl.S[key];sel.onchange=()=>{Ctl.S[key]=sel.value;changed();};row.append(document.createElement('span'),sel);}
+      else{const out=document.createElement('output'),r=document.createElement('input');r.type='range';r.min=it[2];r.max=it[3];r.step=it[4];r.value=Ctl.S[key];
+        const show=()=>out.textContent=(+r.value).toFixed(it[4]<.1?2:1);show();
+        r.oninput=()=>{Ctl.S[key]=+r.value;show();changed();};row.append(out,r);}
+      box.append(row);}}
+  buildBinds();}
+function buildBinds(){const box=document.querySelector('#binds');box.innerHTML='';const B=Ctl.getBinds();
+  for(const a in Ctl.BIND_LABELS){const row=document.createElement('div');row.className='bind';const l=document.createElement('span');l.textContent=Ctl.BIND_LABELS[a];
+    const b=document.createElement('button');b.textContent=Ctl.buttonName(B[a]);
+    b.onclick=()=>{buildBinds();const nb=[...box.querySelectorAll('button')][Object.keys(Ctl.BIND_LABELS).indexOf(a)];
+      nb.textContent=Ctl.state.connected?'Press a button…':'Connect a controller first';nb.classList.add('wait');if(!Ctl.state.connected)return;
+      Ctl.captureNextButton(i=>{Ctl.setBind(a,i);buildBinds();});
+      setTimeout(()=>{if(nb.isConnected&&nb.classList.contains('wait')){Ctl.captureNextButton(null);buildBinds();}},6000);};
+    row.append(l,b);box.append(row);}}
+document.querySelector('#resetAll').onclick=()=>{Ctl.resetAll();buildPanel();sendCfg();applyEnv();};
+document.querySelector('#setHome').onclick=()=>{Ctl.setHomeHere(mover);ctx.onHomeSet();};
+applyEnv();
+buildPanel();
+const padEl=document.querySelector('#pad'),padText=document.querySelector('#padText'),padInfo=document.querySelector('#padInfo');
+Ctl.state.onChange=()=>{const c=Ctl.state.connected;padEl.classList.toggle('on',c);
+  padText.textContent=c?Ctl.state.name+' connected':'No controller — press any button on it';
+  padInfo.textContent=c?(Ctl.state.standard?'':'This controller uses an unusual button layout, so some buttons may be swapped. Remap them below.'):'Plug in an Xbox or PlayStation controller and press any button.';
+  buildBinds();if(isControl&&padReady){toast.textContent=c?Ctl.state.name+' connected':'Controller disconnected';toast.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.classList.remove('show'),2300);}};
+let padReady=false;Ctl.state.onChange();padReady=true;
+
 render();
 window.bash?.preview?.onCapture?.(({capture,signal})=>{if(signal.aborted)return;renderer.render(scene,camera);capture();});
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}

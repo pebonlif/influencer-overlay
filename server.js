@@ -57,7 +57,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (url.pathname === '/status') {
-    return send(res, 200, { video: YT_VIDEO, chat: chatStatus, listeners: clients.size, recent: history.slice(-10) });
+    return send(res, 200, { video: YT_VIDEO, chat: chatStatus, listeners: clients.size, relay: require('./relay').stats(), recent: history.slice(-10) });
   }
 
   if (url.pathname === '/webhook') {
@@ -117,4 +117,5 @@ if (YT_VIDEO) {
 }
 
 server.on('error', (e) => { console.error('server error', e); process.exit(1); });
+require('./relay').attach(server);
 server.listen(PORT, '0.0.0.0', () => console.log('listening on', PORT));
