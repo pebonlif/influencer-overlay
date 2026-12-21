@@ -53,6 +53,12 @@ export const SCHEMA = [
     ['handheld', 'Handheld motion', 0, 1, .01, .3],
     ['handheldSpeed', 'Handheld speed', .2, 3, .05, 1],
   ]},
+  { group: 'Locomotion animation', items: [
+    ['locoMode', 'Walk/run animation', ['ual', 'Quaternius library'], ['classic', 'Classic built-in']],
+    ['locoWeight', 'Library strength', 0, 1, .05, 1],
+    ['locoFoot', 'Foot matching (0 = natural pace, 1 = match speed)', 0, 1, .05, .5],
+    ['locoBlend', 'Gait blend speed', 1, 20, .5, 8],
+  ]},
   { group: 'Motion capture moves', items: [
     ['mocapOn', 'Use motion-capture moves', 'bool', true],
     ['mocapBlend', 'Blend in/out (s)', .05, 1, .05, .3],
@@ -247,7 +253,7 @@ export function update(dt, t, ctx) {
     prevButtons = btn;
   }
   const speed = Math.hypot(vel.x, vel.z);
-  state.speed = speed; state.moving = speed > .15; state.running = speed > S.walkSpeed * 1.15;
+  state.vx = vel.x; state.vz = vel.z; state.speed = speed; state.moving = speed > .15; state.running = speed > S.walkSpeed * 1.15;
   state.air = mover.position.y > .02; state.armR = arm.R; state.armL = arm.L;
   // ---- gait layered over the idle/action pose
   gaitW += (Math.min(1, speed / Math.max(.3, S.walkSpeed * .6)) * (state.air ? .3 : 1) - gaitW) * k;
