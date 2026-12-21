@@ -513,50 +513,7 @@ let searchTimer;document.querySelector('#moveSearch').oninput=()=>{clearTimeout(
 document.querySelector('#movesBtn').onclick=()=>{movesEl.classList.toggle('open');panel.classList.remove('open');buildMoveLists();};
 document.querySelector('#closeMoves').onclick=()=>movesEl.classList.remove('open');
 document.querySelector('#gear').addEventListener('click',()=>movesEl.classList.remove('open'));
-document.querySelector('#resetMoves').onclick=()=>{Mocap.resetMoves();movesChanged();// ---------- microphone performance (compact popover) ----------
-const micPop=document.querySelector('#micPop'),micBtn=document.querySelector('#micBtn'),micLvl=document.querySelector('#micLvl'),micGate=document.querySelector('#micGate');
-const dbPct=db=>Math.max(0,Math.min(100,(db+90)/80*100));
-function micUI(){const on=Speech.status.on;document.querySelector('#micToggle').textContent=on?'Turn off':'Turn on';micBtn.classList.toggle('on',on);
-  const e=document.querySelector('#micErr');e.hidden=!Speech.status.error;e.textContent=Speech.status.error;micGate.style.left=dbPct(Speech.M.gate)+'%';
-  if(on)fillDevices();}
-async function fillDevices(){const sel=document.querySelector('#micDev'),list=await Speech.listDevices();sel.innerHTML='';
-  sel.append(el('option',{value:'',textContent:'Default microphone'}));for(const d of list)if(d.deviceId&&d.deviceId!=='default')sel.append(el('option',{value:d.deviceId,textContent:d.label||'Microphone'}));
-  sel.value=[...sel.options].some(o=>o.value===Speech.M.device)?Speech.M.device:'';}
-document.querySelector('#micDev').onchange=e=>{Speech.M.device=e.target.value;Speech.saveMic();if(Speech.status.on)Speech.start();};
-function buildMic(){const box=document.querySelector('#micSliders');box.innerHTML='';
-  for(const [k,label,min,max,step] of Speech.MIC_SCHEMA){const o=el('output'),r=el('input',{type:'range',min,max,step,value:Speech.M[k]});
-    const show=()=>o.textContent=(+r.value).toFixed(step<1?2:0);show();r.oninput=()=>{Speech.M[k]=+r.value;show();Speech.saveMic();micUI();};
-    box.append(el('label',{},label,o,r));}}
-Speech.status.onChange=micUI;
-const toggleMic=()=>Speech.status.on?Speech.stop():Speech.start();
-document.querySelector('#micToggle').onclick=toggleMic;
-micBtn.onclick=()=>{micPop.hidden=!micPop.hidden;if(!micPop.hidden){buildMic();micUI();panel.classList.remove('open');movesEl.classList.remove('open');}};
-document.querySelector('#micClose').onclick=()=>micPop.hidden=true;
-document.querySelector('#micReset').onclick=()=>{Speech.resetMic();buildMic();micUI();};
-addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!e.target.closest?.('input,select,textarea')&&isControl)toggleMic();});
-(function micMeter(){if(!isControl)return;requestAnimationFrame(micMeter);const live=Speech.status.on&&Speech.status.gateOpen;micBtn.classList.toggle('live',live);
-  if(!micPop.hidden)micLvl.style.width=(Speech.status.on?dbPct(Speech.status.level):0)+'%';})();
-if(isControl&&Speech.M.enabled)Speech.start();
-// ---------- animation preview + movement test (compact popover) ----------
-const animPop=document.querySelector('#animPop'),locoHud=document.querySelector('#locoHud');
-animUI=()=>{const sel=document.querySelector('#animClip');document.querySelector('#locoOn').checked=Ctl.S.locoMode==='ual';
-  if(loco?.index&&!sel.options.length){for(const c of loco.index.clips)sel.append(el('option',{value:c.name,textContent:c.name+'  ('+c.seconds+'s)'}));sel.value='Walk_Loop';}
-  const r=locoReport;if(r){document.querySelector('#covSum').textContent=`Library coverage: ${r.have.length} found, ${r.missing.length} missing`;
-    const box=document.querySelector('#cov');box.innerHTML='';box.append(el('b',{textContent:'Found'}),el('ul',{},...r.have.map(x=>el('li',{className:'ok',textContent:x}))),el('b',{textContent:'Not in this pack'}),el('ul',{},...r.missing.map(x=>el('li',{textContent:x}))));}};
-document.querySelector('#animBtn').onclick=()=>{animPop.hidden=!animPop.hidden;if(!animPop.hidden){animUI();micPop.hidden=true;panel.classList.remove('open');movesEl.classList.remove('open');}};
-document.querySelector('#animClose').onclick=()=>animPop.hidden=true;
-document.querySelector('#locoHudOn').onchange=e=>locoHud.hidden=!e.target.checked;
-document.querySelector('#locoOn').onchange=e=>{Ctl.S.locoMode=e.target.checked?'ual':'classic';changed();buildPanel();};
-document.querySelector('#animPlay').onclick=async()=>{const n=document.querySelector('#animClip').value;if(!n||!loco)return;
-  try{const c=await loadHumanoidClip('./anims/quaternius/'+n+'.json');animPrev.clip=animPrev.lastClip=c;animPrev.t=0;animPrev.loop=document.querySelector('#animLoop').checked;
-    action='preview';actionStarted=performance.now();actionUntil=actionStarted+(animPrev.loop?864e5:(c.seconds/animPrev.speed)*1000);setAN('Preview: '+n);}catch(e){showToast(e.message);}};
-document.querySelector('#animStop').onclick=()=>{animPrev.clip=null;if(action==='preview'){action='idle';actionUntil=0;}};
-document.querySelector('#animSpd').oninput=e=>{animPrev.speed=+e.target.value;document.querySelector('#animSpdV').textContent=(+e.target.value).toFixed(2);};
-setInterval(()=>{if(locoHud.hidden||!loco)return;const i=loco.info||{},g=i.gait||{};const pct=v=>((v||0)*100).toFixed(0).padStart(3)+'%';
-  locoHud.textContent=`speed ${(i.speed||0).toFixed(2)} m/s   dir ${(((i.dir||0)*180/Math.PI)).toFixed(0)}°\n`+
-    `idle ${pct(g.idle)}  walk ${pct(g.walk)}  jog ${pct(g.jog)}  sprint ${pct(g.sprint)}\n`+
-    `air ${pct(i.air)}  land ${pct(i.landW)}  phase ${(i.phase||0).toFixed(2)}  layer ${pct(loco.w)}\n`+(i.playing||[]).join('\n');},120);
-Mocap.preloadAssigned().then(buildMoveLists);buildMoveLists();};
+document.querySelector('#resetMoves').onclick=()=>{Mocap.resetMoves();movesChanged();Mocap.preloadAssigned().then(buildMoveLists);buildMoveLists();};
 // ---------- microphone performance (compact popover) ----------
 const micPop=document.querySelector('#micPop'),micBtn=document.querySelector('#micBtn'),micLvl=document.querySelector('#micLvl'),micGate=document.querySelector('#micGate');
 const dbPct=db=>Math.max(0,Math.min(100,(db+90)/80*100));
